@@ -1,0 +1,103 @@
+# Changelog
+
+All notable changes to this package are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-12
+
+First release under the `@handijitcom` scope: previously `@handijit/domain-scheduling` 0.1.1,
+unpublished and used by no program, so the owner's decisions of 12 December 2026 are taken here
+instead of in a later major: the service engine's revised `planning` module (its Ek A leaves the
+1.0 resource kinds, the extra-resource check, the half-hour grid and the term distribution for a
+later version), the data contract's refusal codes, English names and polymorphic types, the sort
+column, the lock over a record's parts and one schema step. The three entries are the same
+(`@handijitcom/domain-scheduling`, `/sqlite`, `/testing`). An archive build (with its archive
+peers) and this one were run side by side on 155,990 random calls of the pure functions and 600
+random scenarios of 300 service steps on SQLite (180,000 steps, ids and instants named by their
+order, Berlin's daylight saving changes among the days); they differ only where listed below.
+[The README's migration table](./README.md#migrating-from-handijitdomain-scheduling) lists each
+change.
+
+### Changed
+
+- **Renamed** to `@handijitcom/domain-scheduling`; the entries import each other by the new name.
+- **Refusals carry the data contract's codes** (§10): `INVALID` (was `INVALID_INPUT`,
+  `UNKNOWN_KIND`, `RESOLVER_REQUIRED`, `OUTSIDE_HOLIDAY_CALENDAR`, `CALENDAR_EXISTS`), `NOT_FOUND`
+  (and `SUBJECT_NOT_FOUND`), `CONFLICT`, `WRONG_STATUS` (was `NOT_CANCELLABLE`,
+  `SESSION_CANCELLED`, `ATTENDANCE_CLOSED`, `ALREADY_ENROLLED`, `NO_OFFER`, `OFFER_EXPIRED`;
+  `details.status` names the state), `BLOCKED` (was `HAS_ATTENDANCE`), `LIMIT_REACHED` (was
+  `TOO_MANY_OCCURRENCES`) and `PERIOD_LOCKED` (was `PERIOD_CLOSED`). Every refusal names itself in
+  `details.reason`; `SchedulingRefusal` types them. `SCHEDULING_TEXTS.errors` is keyed by reason
+  (`notFound`, `unknownKind`, …) and `schedulingError(texts, reason, …)` takes one. The sentences
+  are the same.
+- **Resources sort by `name_sort`** (data contract §6), filled with `@handijitcom/tr`'s
+  `sortKeyTr`: `resources.list`, the board, `firstFree` and `candidates` walk
+  `(sort_order, name_sort, id)`.
+- **One schema step** (`SCHEDULING_SCHEMA_VERSION` 1, was 2): `SCHEDULING_SCHEMA_SQL` replaces
+  `SCHEDULING_SCHEMA_V1_SQL`; the calendar day's `half_day` and `behavior` are in it; no file was
+  made before.
+- **An appointment's customer is its account** (data contract §2): `accountId` (column
+  `account_id`, a `party.account` id; the appointment list filters by it) replaces `contactId`
+  (`contact_id`). It only ever named the customer, so it is a plain account reference, not a
+  polymorphic pair. A participant's `contactId` stays.
+- **English names and the data contract's types** (data contract §2): the examples and sentences
+  name `employee.staff`, `asset.object`, `membership.group` and `workorder.work_order` (were
+  `party.contact`, `uye.group`); the table declarations carry no Turkish `specName`.
+- **Dates and time zones** come from `@handijitcom/date` (were `@handijit/tr`'s); a day in a
+  sentence is written by `@handijitcom/tr`'s `formatDateTr`, with the same text.
+- **Peers**: `@handijitcom/data` ^2.0.0 (was `@handijit/data` ^0.9.0), `@handijitcom/date` ^1.0.0
+  (new), `@handijitcom/recurrence` ^1.0.0 (was ^0.1.2; its changed `nextAfterCompletion` is not used
+  here), `@handijitcom/tr` ^1.1.0 (was ^1.3.0) and `@handijitcom/tr-codes` ^1.0.0 (was ^0.4.1).
+- The tooling comes from `@handijitcom/config`; `verify` adds a build check and the tarball smoke
+  test installs the peers from npm. The archive's tests, out of step with its source in places
+  (a missing `version` expected as a stale write, a group type without its id, an order of
+  candidates the code never gave, a journal column the file never had), are brought to the code's
+  behaviour.
+
+### Added
+
+- `SchedulingRefusal` and `SchedulingDispatcherOptions` types.
+
+### Fixed
+
+- A write of a record's parts left the record's `version` as it was, so a copy read before went
+  through: a calendar saved from a screen opened before a day was added, a resource before its
+  hours changed, a series before one of its sessions was moved, cancelled, held or removed, a
+  session before a participant enrolled, was marked or cancelled, or an offer ran out. Such a
+  write now moves the record's version (a new `parts_changes` column counts them) and the stale
+  save is refused with `VERSION_CONFLICT`. A write that changes nothing moves nothing.
+- The same mark again (a card read twice) re-stamped the participant's `markedAt` and moved its
+  `version`; it now keeps the first mark.
+- The sentence for a day outside the holiday calendar named 19.03.1981–31.12.2035 even when the
+  service's holiday port covers other days; it names the port's days.
+- Resources were listed by the bytes of their names (Çınar after Zeki) while first-free and
+  candidate ties used another order; one Turkish order everywhere now.
+- `fillText` filled a mark named after an `Object` member (`{constructor}`) with that member's
+  source; only the values' own fields fill a mark now.
+
+### Removed
+
+- **The attendance source `lan`** (a phone on the local network; no local-network screens or
+  devices in this version: D18, engine servis Ek A): `ATTENDANCE_SOURCES` is `manual`, `card`,
+  `turnstile`, `file`, `sheet`, `import`.
+- **The 1.0 resource kinds** `bay`, `cabin`, `station` and `equipment` (engine servis Ek A,
+  "Genişleme istekleri: E6"; PAKETLER §5.2): `RESOURCE_KINDS` is `person`, `object`, `countable`.
+  The service engine registers its `lift` and `team` (`resources.register`).
+- **The extra-resource check** (engine servis Ek A: "ek kaynak denetimi"; E6):
+  `appointments.checkCapacity`, `validateExtraNeeds`, `ExtraNeed`, `CapacityCheck`.
+- **The half-hour appointment grid** (E6): `availability.slots`, `validateSlotQuery`, `SlotQuery`,
+  `TimeSlot`, `DEFAULT_SLOT_MIN` and `fields.slotStep`. `availability.freeTimes` stays.
+- **The regional term distribution** (engine servis Ek A: "Dönem dağıtımı"): `plan.distribute`,
+  `distributeJobs`, `validateDistributionInput`, `MAX_DISTRIBUTION_DAYS`, `Distribution`,
+  `DistributionInput`, `DistributionJobInput`, `DistributionJob`, `DistributionResource`,
+  `Placement`, `Unplaced`.
+- Sentences no code showed: `errors.PERIOD_CLOSED` (the write guard's own sentence is shown) and
+  `fields.hoursRequired`.
+- The `contract` step (`@handijit/program-tools`); the data contract's checks are the package's
+  own unit tests.
+
+[Unreleased]: https://github.com/handijit/domain-scheduling/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/handijit/domain-scheduling/releases/tag/v1.0.0
