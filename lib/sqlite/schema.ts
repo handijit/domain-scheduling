@@ -6,6 +6,8 @@ import {
 } from "@handijitcom/data/sqlite";
 import type { SqlConnection, Transaction } from "@handijitcom/data/sqlite";
 
+import { SCHEDULING_TABLES } from "./tables";
+
 const WALL = (column: string): string => `CHECK (length(${column}) = 16)`;
 const TIME = (column: string): string =>
   `CHECK (${column} IS NULL OR length(${column}) = 5)`;
@@ -257,6 +259,9 @@ CREATE INDEX scheduling_allocation_start_idx ON scheduling_allocation (starts_at
 /** The version this package's service expects. */
 const SCHEDULING_SCHEMA_VERSION = 1;
 
+/** The steps, in order: one, the first release. */
+const STEPS: readonly string[] = [SCHEDULING_SCHEMA_SQL];
+
 /** Options of `migrateSchedulingSchema`. */
 type MigrateSchedulingOptions = {
   /** The host's transaction helper; default savepoints, which nest in the host's transaction. */
@@ -275,7 +280,7 @@ const migrateSchedulingSchema = (
 ): { from: number; to: number } =>
   migrateModule(db, {
     name: "scheduling",
-    steps: [SCHEDULING_SCHEMA_SQL],
+    steps: STEPS,
     ...(transaction === undefined ? {} : { transaction }),
   });
 
@@ -283,7 +288,22 @@ const migrateSchedulingSchema = (
 const schedulingSchemaVersion = (db: SqlConnection): number =>
   moduleSchemaVersion(db, "scheduling");
 
+/**
+ * The module as an engine's migration chain takes it (`@handijitcom/engine-kit`'s
+ * `defineEngineModule`, ORTAK §8): every engine declares it from here, so its name, layer, tables
+ * and steps never drift between engines. It references no other module's tables (`after` is
+ * empty).
+ */
+const SCHEDULING_MODULE = Object.freeze({
+  name: "scheduling",
+  layer: "domain",
+  tables: Object.freeze(Object.values(SCHEDULING_TABLES)),
+  steps: STEPS,
+  after: Object.freeze([]),
+} as const);
+
 export {
+  SCHEDULING_MODULE,
   migrateSchedulingSchema,
   SCHEDULING_SCHEMA_SQL,
   SCHEDULING_SCHEMA_VERSION,

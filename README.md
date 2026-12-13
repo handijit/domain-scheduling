@@ -119,6 +119,10 @@ scheduling.resources.firstFree({ at: "2026-11-16T10:30", kind: "lift" });
 // [{ resource: Lift 1, freeAt: "2026-11-16T11:30", busyUntil: "2026-11-16T11:30" }]
 ```
 
+For an engine's migration chain, `SCHEDULING_MODULE` (same entry) declares the module as
+`@handijitcom/engine-kit`'s `defineEngineModule` takes it: `scheduling`, layer `domain`, its tables
+and steps, nothing before it but `data` and `enginekit`.
+
 `__tests__/readme.test.ts` runs this example.
 
 ## When to use it

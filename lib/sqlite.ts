@@ -11,6 +11,7 @@ import type {
   WriteGuard,
 } from "./sqlite/context";
 import {
+  SCHEDULING_MODULE,
   migrateSchedulingSchema,
   SCHEDULING_SCHEMA_SQL,
   SCHEDULING_SCHEMA_VERSION,
@@ -21,6 +22,7 @@ import { createSchedulingService } from "./sqlite/service";
 import { SCHEDULING_TABLES } from "./sqlite/tables";
 
 export {
+  SCHEDULING_MODULE,
   createSchedulingService,
   migrateSchedulingSchema,
   SCHEDULING_SCHEMA_SQL,

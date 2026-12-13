@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- `SCHEDULING_MODULE` from `/sqlite`: the module (`scheduling`) for `@handijitcom/engine-kit`'s migration
+  chain, so an engine declares it without an adapter.
+
 ## [1.0.0] - 2026-12-12
 
 First release under the `@handijitcom` scope: previously `@handijit/domain-scheduling` 0.1.1,
@@ -99,5 +106,6 @@ change.
 - The `contract` step (`@handijit/program-tools`); the data contract's checks are the package's
   own unit tests.
 
-[Unreleased]: https://github.com/handijit/domain-scheduling/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/handijit/domain-scheduling/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/handijit/domain-scheduling/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/handijit/domain-scheduling/releases/tag/v1.0.0
