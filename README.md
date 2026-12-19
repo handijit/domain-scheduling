@@ -130,8 +130,8 @@ and steps, nothing before it but `data` and `enginekit`.
 Use it in a desktop program's data process to keep who and what is busy when: a workshop's lifts
 and mechanics, a field team's technicians, a school's teachers and rooms. It keeps no person and
 no object of its own (a resource points at `employee.staff`, `asset.object` …) and draws nothing
-(`@handijitcom/app-kit`'s calendar pattern does). Not for online booking, ICS or Google Calendar
-(an add-on), the workshop board's TV mode or the regional term distribution (engine servis Ek A).
+(`@handijitcom/app-kit`'s calendar pattern does). Not for online booking, ICS or Google Calendar,
+the workshop board's TV mode or the regional term distribution (engine servis Ek A).
 
 ## Concepts
 

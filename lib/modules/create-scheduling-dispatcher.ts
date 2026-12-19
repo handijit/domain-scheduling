@@ -14,7 +14,7 @@ import flattenSchedulingApi from "./flatten-scheduling-api";
 
 /** Options of `createSchedulingDispatcher`. */
 type SchedulingDispatcherOptions = {
-  /** Whether writes are refused now (a trial or a subscription that ended); default never. */
+  /** Whether writes are refused now (a license that is revoked, expired or released); default never. */
   readOnly?: () => boolean;
 };
 

@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+### Changed
+
+- `createSchedulingDispatcher`'s `readOnly` doc names the license (revoked, expired or released),
+  not a trial or a subscription (D43); the README no longer calls ICS or Google Calendar an add-on.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
