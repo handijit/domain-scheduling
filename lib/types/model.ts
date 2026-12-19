@@ -281,7 +281,7 @@ type ConflictItem =
       endsAt: string;
     }
   | {
-      /** Out of scope: the branch, the day and hours, the group's name; nothing else (S4). */
+      /** Out of scope: the branch, the day and hours, the group's name; nothing else. */
       visible: false;
       branchName: string | null;
       groupName: string | null;

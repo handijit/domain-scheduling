@@ -117,7 +117,7 @@ describe("public entry points", () => {
     ])
       expect(Object.hasOwn(pure, name)).toBe(false);
     expect(Object.hasOwn(sqlite, "SCHEDULING_SCHEMA_V1_SQL")).toBe(false);
-    // No local-network screens or devices in this version (D18): no mark comes from one.
+    // No local-network screens or devices in any program (ORTAK §14): no mark comes from one.
     expect(pure.ATTENDANCE_SOURCES).not.toContain("lan");
   });
 

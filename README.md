@@ -131,7 +131,8 @@ Use it in a desktop program's data process to keep who and what is busy when: a 
 and mechanics, a field team's technicians, a school's teachers and rooms. It keeps no person and
 no object of its own (a resource points at `employee.staff`, `asset.object` …) and draws nothing
 (`@handijitcom/app-kit`'s calendar pattern does). Not for online booking, ICS or Google Calendar,
-the workshop board's TV mode or the regional term distribution (engine servis Ek A).
+the workshop board's TV mode or the regional term distribution (not in the service engine's
+scope).
 
 ## Concepts
 
@@ -278,7 +279,7 @@ A stale or removed record is data's `DataError` (`VERSION_CONFLICT`, `DELETED`, 
 
 ## Migrating from @handijit/domain-scheduling
 
-1.0.0 is 0.1.1 under the `@handijitcom` scope with the owner's decisions taken before the first
+1.0.0 is 0.1.1 under the `@handijitcom` scope with the changes made before the first
 release. An archive build (with its archive peers) and this one were run side by side on 155,990
 random calls of the pure functions and 600 random scenarios of 300 service steps on SQLite
 (180,000 steps, ids and instants named by their order); every difference is one of these:
@@ -286,10 +287,10 @@ random calls of the pure functions and 600 random scenarios of 300 service steps
 | Before (0.1.1)                                                                                               | Now (1.0.0)                                                                                                                                        |
 | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@handijit/data` ^0.9, `@handijit/recurrence` ^0.1.2, `@handijit/tr` ^1.3, `@handijit/tr-codes` ^0.4.1       | `@handijitcom/data` ^2.0.0, `@handijitcom/date` ^1.0.0, `@handijitcom/recurrence` ^1.0.0, `@handijitcom/tr` ^1.1.0, `@handijitcom/tr-codes` ^1.0.0 |
-| Kinds `bay`, `cabin`, `station`, `equipment` built in                                                        | Removed (engine servis Ek A, E6); `RESOURCE_KINDS` is `person`, `object`, `countable`; an engine registers `lift`                                  |
-| `appointments.checkCapacity`, `validateExtraNeeds`, `ExtraNeed`, `CapacityCheck`                             | Removed (engine servis Ek A: "ek kaynak denetimi", E6)                                                                                             |
-| `availability.slots`, `validateSlotQuery`, `SlotQuery`, `TimeSlot`, `DEFAULT_SLOT_MIN`, `fields.slotStep`    | Removed (engine servis Ek A, E6: the half-hour grid); `availability.freeTimes` stays                                                               |
-| `plan.distribute`, `distributeJobs`, `validateDistributionInput`, `MAX_DISTRIBUTION_DAYS` and their types    | Removed (engine servis Ek A: "Dönem dağıtımı")                                                                                                     |
+| Kinds `bay`, `cabin`, `station`, `equipment` built in                                                        | Removed (not in the service engine's scope); `RESOURCE_KINDS` is `person`, `object`, `countable`; an engine registers `lift`                       |
+| `appointments.checkCapacity`, `validateExtraNeeds`, `ExtraNeed`, `CapacityCheck`                             | Removed (the extra resource check is not in the service engine's scope)                                                                            |
+| `availability.slots`, `validateSlotQuery`, `SlotQuery`, `TimeSlot`, `DEFAULT_SLOT_MIN`, `fields.slotStep`    | Removed (the half-hour grid is not in the service engine's scope); `availability.freeTimes` stays                                                  |
+| `plan.distribute`, `distributeJobs`, `validateDistributionInput`, `MAX_DISTRIBUTION_DAYS` and their types    | Removed (term distribution is not in the service engine's scope)                                                                                   |
 | Codes `INVALID_INPUT`, `UNKNOWN_KIND`, `RESOLVER_REQUIRED`, `OUTSIDE_HOLIDAY_CALENDAR`, `CALENDAR_EXISTS`    | `INVALID` with `details.reason`                                                                                                                    |
 | `SUBJECT_NOT_FOUND`                                                                                          | `NOT_FOUND`, `details.reason: "subjectNotFound"`                                                                                                   |
 | `NOT_CANCELLABLE`, `SESSION_CANCELLED`, `ATTENDANCE_CLOSED`, `ALREADY_ENROLLED`, `NO_OFFER`, `OFFER_EXPIRED` | `WRONG_STATUS` with `details.reason` and `details.status`                                                                                          |
@@ -301,7 +302,7 @@ random calls of the pure functions and 600 random scenarios of 300 service steps
 | The holiday sentence names 19.03.1981–31.12.2035 whatever the holiday port covers                            | It names the port's days                                                                                                                           |
 | `fillText("{constructor}")` writes `Object`'s source                                                         | Only the values' own fields fill a mark                                                                                                            |
 | Appointment `contactId` (column `contact_id`, query `contactId`)                                             | `accountId` (`account_id`, `party.account`: the customer, data contract §2)                                                                        |
-| Attendance source `lan` (a phone on the local network)                                                       | Removed (no local-network screens or devices in this version: D18, engine servis Ek A)                                                             |
+| Attendance source `lan` (a phone on the local network)                                                       | Removed (no local-network screens or devices in any program: ORTAK §14)                                                                            |
 | `SCHEDULING_SCHEMA_V1_SQL` and a second step                                                                 | `SCHEDULING_SCHEMA_SQL`, one step                                                                                                                  |
 | Example types `party.contact`, `uye.group`; Turkish `specName`s                                              | `employee.staff`, `membership.group`, `workorder.work_order`; no `specName`                                                                        |
 | `program-tools verify contract`                                                                              | The package's own tests                                                                                                                            |

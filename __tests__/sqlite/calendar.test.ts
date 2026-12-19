@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 
 import { refusal, setup, WEEK } from "../support/scheduling";
 
-// Working calendars with the public holidays, and resources' availability (course brief S2: the
-// teachers' and the classrooms' open hours are this module's).
+// Working calendars with the public holidays, and resources' availability (the teachers' and the
+// classrooms' open hours are this module's).
 
 describe("working calendars", () => {
   test("hours, public holidays, an eve from 13:00, an exception and a branch's own calendar", () => {

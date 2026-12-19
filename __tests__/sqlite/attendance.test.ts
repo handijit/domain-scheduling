@@ -368,7 +368,7 @@ describe("attendance", () => {
         service.attendance.enroll(lesson.id, "a", { source: "x" as never })
       ).code
     ).toBe("INVALID");
-    // A phone on the local network is no source in this version (D18).
+    // A phone on the local network is no source (no local-network devices, ORTAK §14).
     expect(
       refusal(() =>
         service.attendance.mark(lesson.id, "x", "present", "lan" as never)
