@@ -1,5 +1,6 @@
 // The pure entry: the module's rules (a day's hours on a working calendar and a resource's
 // availability, open and free time, the most units in use at once, when a resource comes free,
+// when steps over several resources fit,
 // the cancellation window, an offer's timeout), wall-clock time, the sentence of a conflict,
 // input validation, the error class and the Turkish texts, the data process's bridge, and every
 // type the other entries share. It loads anywhere (main, the data process, a preload, a page).
@@ -15,13 +16,18 @@ import {
   ATTENDANCE_STATUSES,
   CONFLICT_KINDS,
   DEFAULT_OFFERS,
+  DEFAULT_SLOTS,
   DEFAULT_STATUS_RULES,
   HALF_DAY_RULES,
   HOLIDAY_BEHAVIORS,
   MARK_STATUSES,
   MAX_DURATION_MIN,
+  MAX_GROUP_ENTRIES,
+  MAX_PREP_MIN,
   MAX_RANGE_DAYS,
   MAX_SERIES_OCCURRENCES,
+  MAX_SLOT_DAYS,
+  MAX_SLOTS,
   OVERRIDE_EVENT,
   RESOURCE_KINDS,
   RESOURCE_STATUSES,
@@ -70,9 +76,17 @@ import offerExpiry from "./modules/offer-expiry";
 import type { OfferRule } from "./modules/offer-expiry";
 import overlaps from "./modules/overlaps";
 import peakUsage from "./modules/peak-usage";
+import prepWithinGroup from "./modules/prep-within-group";
 import saturated from "./modules/saturated";
 import schedulingError from "./modules/scheduling-error";
 import startOf from "./modules/start-of";
+import suggestSlots from "./modules/suggest-slots";
+import type {
+  SlotResource,
+  SlotSearch,
+  SlotSearchNeed,
+  SlotSearchStep,
+} from "./modules/suggest-slots";
 import uncovered from "./modules/uncovered";
 import validateAppointmentInput from "./modules/validate-appointment-input";
 import validateAvailabilityInput from "./modules/validate-availability-input";
@@ -80,11 +94,13 @@ import validateAwayInput from "./modules/validate-away-input";
 import validateCalendarExceptionInput from "./modules/validate-calendar-exception-input";
 import validateCalendarInput from "./modules/validate-calendar-input";
 import validateCandidateQuery from "./modules/validate-candidate-query";
+import validatePlanGroupInput from "./modules/validate-plan-group-input";
 import validatePlanInput from "./modules/validate-plan-input";
 import validateRange from "./modules/validate-range";
 import validateResourceInput from "./modules/validate-resource-input";
 import validateSeriesInput from "./modules/validate-series-input";
 import validateSessionInput from "./modules/validate-session-input";
+import validateSlotQuery from "./modules/validate-slot-query";
 import validateStatusRuleInput from "./modules/validate-status-rule-input";
 import wallOfInstant from "./modules/wall-of-instant";
 import type {
@@ -136,9 +152,11 @@ import type {
   Occupancy,
   OfferSweep,
   PlaceQuery,
+  PlanGroupInput,
   PlanInput,
-  PlanQuery,
   PlanningConstraint,
+  PlanQuery,
+  RecordRef,
   ResourceInput,
   ResourceQuery,
   ResourceUseInput,
@@ -149,6 +167,10 @@ import type {
   SessionInput,
   SessionQuery,
   SlotFilter,
+  SlotNeed,
+  SlotQuery,
+  SlotStep,
+  SlotSuggestion,
   StatusRuleInput,
   WriteOptions,
 } from "./types/inputs";
@@ -202,6 +224,7 @@ export {
   createSchedulingDispatcher,
   daysOf,
   DEFAULT_OFFERS,
+  DEFAULT_SLOTS,
   DEFAULT_STATUS_RULES,
   describeConflict,
   describeItem,
@@ -220,8 +243,12 @@ export {
   isWallTime,
   MARK_STATUSES,
   MAX_DURATION_MIN,
+  MAX_GROUP_ENTRIES,
+  MAX_PREP_MIN,
   MAX_RANGE_DAYS,
   MAX_SERIES_OCCURRENCES,
+  MAX_SLOT_DAYS,
+  MAX_SLOTS,
   mergeSchedulingTexts,
   minutesBetween,
   minutesIn,
@@ -230,6 +257,7 @@ export {
   overlaps,
   OVERRIDE_EVENT,
   peakUsage,
+  prepWithinGroup,
   RESOURCE_KINDS,
   RESOURCE_STATUSES,
   saturated,
@@ -245,6 +273,7 @@ export {
   SESSION_KINDS,
   SESSION_STATUSES,
   startOf,
+  suggestSlots,
   uncovered,
   validateAppointmentInput,
   validateAvailabilityInput,
@@ -252,11 +281,13 @@ export {
   validateCalendarExceptionInput,
   validateCalendarInput,
   validateCandidateQuery,
+  validatePlanGroupInput,
   validatePlanInput,
   validateRange,
   validateResourceInput,
   validateSeriesInput,
   validateSessionInput,
+  validateSlotQuery,
   validateStatusRuleInput,
   wallOfInstant,
 };
@@ -314,10 +345,12 @@ export type {
   PlaceQuery,
   PlanEntry,
   PlanEntryId,
+  PlanGroupInput,
   PlanInput,
   PlanningConstraint,
   PlanQuery,
   RecordMeta,
+  RecordRef,
   Resource,
   ResourceId,
   ResourceInput,
@@ -347,6 +380,14 @@ export type {
   SessionQuery,
   SessionStatus,
   SlotFilter,
+  SlotNeed,
+  SlotQuery,
+  SlotResource,
+  SlotSearch,
+  SlotSearchNeed,
+  SlotSearchStep,
+  SlotStep,
+  SlotSuggestion,
   StatusFlags,
   StatusRule,
   StatusRuleId,

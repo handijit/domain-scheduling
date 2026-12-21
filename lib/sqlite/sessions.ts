@@ -13,7 +13,6 @@ import {
 import type {
   Allocation,
   Conflict,
-  ResourceId,
   SchedulingApi,
   Series,
   SeriesInput,
@@ -31,6 +30,7 @@ import type { CalendarRule, Occurrence } from "@handijitcom/recurrence";
 import { HOLIDAY_COVERAGE } from "@handijitcom/tr-codes";
 
 import { HOLDS_RESOURCE, whereOf } from "./bookings";
+import { allocationsOf } from "./context";
 import type { CheckSubject, Context, HeldResource, Holdings } from "./context";
 import { toSeries, toSession } from "./rows";
 
@@ -233,18 +233,16 @@ const createSessions = (ctx: Context): SchedulingApi["sessions"] => {
           subject: subjectOf(input, "series", seriesId),
         })
       );
-      for (const { use } of held)
-        pending.push({
-          ownerType: SESSION,
-          ownerId: occurrence.key,
-          resourceId: use.resourceId as ResourceId,
-          quantity: use.quantity,
+      pending.push(
+        ...allocationsOf(SESSION, occurrence.key, {
+          resources: held.map(({ use }) => use),
           ...stretch,
           branch: input.branch ?? null,
           title: input.title ?? null,
           groupName: input.groupName ?? null,
           status: "planned",
-        });
+        })
+      );
     }
     return conflicts;
   };

@@ -31,6 +31,7 @@ import type {
   Occupancy,
   OfferSweep,
   PlaceQuery,
+  PlanGroupInput,
   PlanInput,
   PlanQuery,
   PlanningConstraint,
@@ -42,6 +43,8 @@ import type {
   SessionInput,
   SessionQuery,
   SlotFilter,
+  SlotQuery,
+  SlotSuggestion,
   StatusRuleInput,
   WriteOptions,
 } from "./inputs";
@@ -199,6 +202,8 @@ type SchedulingApi = {
   };
   plan: {
     save: (input: PlanInput, options?: WriteOptions) => PlanEntry;
+    /** Writes a group's entries together, all or none; its own old entries never conflict. */
+    saveGroup: (input: PlanGroupInput, options?: WriteOptions) => PlanEntry[];
     get: (id: PlanEntryId | string) => PlanEntry;
     list: (query?: PlanQuery) => PlanEntry[];
     remove: (id: PlanEntryId | string, version: number) => PlanEntry;
@@ -211,6 +216,10 @@ type SchedulingApi = {
       branch?: string | null;
       kind?: string;
     }) => Board;
+  };
+  slots: {
+    /** When steps can be booked: every resource they need free, open and suitable together. */
+    suggest: (query: SlotQuery) => SlotSuggestion[];
   };
   attendance: {
     /** Marks a participant (present, absent, late, excused, sick); adds them when missing. */
@@ -316,6 +325,8 @@ type SchedulingMethod =
   | "plan.remove"
   | "plan.check"
   | "plan.board"
+  | "plan.saveGroup"
+  | "slots.suggest"
   | "attendance.mark"
   | "attendance.close"
   | "attendance.list"

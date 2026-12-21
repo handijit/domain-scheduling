@@ -8,6 +8,7 @@ import type {
   Store,
 } from "@handijitcom/data/sqlite";
 import {
+  addMinutes,
   availabilityOn,
   calendarDay,
   commonHours,
@@ -209,6 +210,32 @@ type Holdings = {
   status: string;
 };
 
+/** A use of a resource as a record keeps it: its preparation only when there is one. */
+const useOf = (
+  resourceId: ResourceId,
+  quantity: number,
+  prepMin = 0
+): ResourceUse => ({
+  resourceId,
+  quantity,
+  ...(prepMin > 0 ? { prepMin } : {}),
+});
+
+/** The holdings of a record, one a resource: its stretch, and the resource's preparation after. */
+const allocationsOf = (
+  ownerType: string,
+  ownerId: string,
+  { resources, endsAt, ...rest }: Holdings
+): Allocation[] =>
+  resources.map(({ prepMin, ...use }) => ({
+    ownerType,
+    ownerId,
+    ...use,
+    ...rest,
+    endsAt: prepMin === undefined ? endsAt : addMinutes(endsAt, prepMin),
+    ...(prepMin === undefined ? {} : { prepMin }),
+  }));
+
 /** What the sector constraints are told of a record, beside its stretch and resources. */
 type CheckSubject = Omit<
   ConstraintSubject,
@@ -399,7 +426,11 @@ const createContext = (
       const quantity = input.quantity ?? 1;
       if (quantity > 1 && resource.kind !== COUNTABLE)
         invalid({ resources: texts.fields.invalid });
-      return { use: { resourceId: resource.id, quantity }, resource, capacity };
+      return {
+        use: useOf(resource.id, quantity, input.prepMin),
+        resource,
+        capacity,
+      };
     });
 
   // ── Working calendar ───────────────────────────────────────────────────────────────────────
@@ -469,8 +500,14 @@ const createContext = (
     });
   };
 
-  /** A resource's open hours by day: its calendar's, cut to its availability. */
-  const hoursReader = (resource: Resource) => {
+  /**
+   * A resource's open hours by day: its calendar's, cut to its availability. A search over many
+   * resources gives them one `days`, so a calendar they share is read once a day.
+   */
+  const hoursReader = (
+    resource: Resource,
+    days = new Map<string, TimeRange[]>()
+  ) => {
     const calendar = calendarOf(resource);
     const rows = all(
       'SELECT weekday, date, starts_at AS start, ends_at AS "end", available, valid_from AS validFrom, valid_to AS validTo FROM scheduling_availability WHERE resource_id = ? AND deleted_at IS NULL',
@@ -479,8 +516,12 @@ const createContext = (
       ...row,
       available: row.available === 1,
     })) as unknown as Parameters<typeof availabilityOn>[0];
-    const calendarOn = (date: string): TimeRange[] =>
-      dayOf(calendar, date).hours;
+    const calendarOn = (date: string): TimeRange[] => {
+      const key = `${calendar?.id ?? ""}|${date}`;
+      const hours = days.get(key) ?? dayOf(calendar, date).hours;
+      days.set(key, hours);
+      return hours;
+    };
     const availableOn = (date: string): TimeRange[] =>
       availabilityOn(rows, date);
     return {
@@ -503,19 +544,20 @@ const createContext = (
       ownerId
     );
     if (holdings === null) return;
-    for (const use of holdings.resources)
+    for (const held of allocationsOf(ownerType, ownerId, holdings))
       run(
-        "INSERT INTO scheduling_allocation (owner_type, owner_id, resource_id, units, starts_at, ends_at, branch, title, group_name, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO scheduling_allocation (owner_type, owner_id, resource_id, units, starts_at, ends_at, branch, title, group_name, status, prep_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ownerType,
         ownerId,
-        use.resourceId,
-        use.quantity,
-        holdings.startsAt,
-        holdings.endsAt,
-        holdings.branch,
-        holdings.title,
-        holdings.groupName,
-        holdings.status
+        held.resourceId,
+        held.quantity,
+        held.startsAt,
+        held.endsAt,
+        held.branch,
+        held.title,
+        held.groupName,
+        held.status,
+        held.prepMin ?? null
       );
   };
   const holdingsOf = (
@@ -604,6 +646,11 @@ const createContext = (
   }: CheckRequest): Conflict[] => [
     ...held.flatMap(({ use, resource, capacity }) => {
       const conflicts: Conflict[] = [];
+      // Others may not take its preparation; the hours it is open need not cover it.
+      const taken: Stretch = {
+        startsAt: stretch.startsAt,
+        endsAt: addMinutes(stretch.endsAt, use.prepMin ?? 0),
+      };
       const base = {
         resourceId: resource.id as ResourceId,
         resourceName: resource.name,
@@ -616,15 +663,15 @@ const createContext = (
       if (resource.status !== "in_service")
         conflicts.push({ ...base, kind: "out_of_service" });
       const others = [
-        ...holdingsOf(resource.id, stretch, {
+        ...holdingsOf(resource.id, taken, {
           type: ownerType,
           id: ownerId,
         }).filter((each) => !replacing.has(each.ownerId)),
         ...pending.filter(
           (each) =>
             each.resourceId === resource.id &&
-            each.startsAt < stretch.endsAt &&
-            each.endsAt > stretch.startsAt
+            each.startsAt < taken.endsAt &&
+            each.endsAt > taken.startsAt
         ),
       ];
       if (resource.kind !== COUNTABLE)
@@ -632,8 +679,8 @@ const createContext = (
           conflicts.push({ ...base, kind: "overlap", item: itemOf(other) });
       else {
         const used = peakUsage(
-          [...others, { ...stretch, quantity: use.quantity }],
-          stretch
+          [...others, { ...taken, quantity: use.quantity }],
+          taken
         );
         if (used > capacity)
           conflicts.push({
@@ -749,6 +796,7 @@ const createContext = (
     hoursReader,
     writeHoldings,
     holdingsOf,
+    constrain,
     check,
     settle,
     journalOverride,
@@ -757,7 +805,7 @@ const createContext = (
   };
 };
 
-export { BUILT_IN_KINDS, COUNTABLE, createContext, KIND };
+export { allocationsOf, BUILT_IN_KINDS, COUNTABLE, createContext, KIND, useOf };
 export type {
   CheckRequest,
   CheckSubject,

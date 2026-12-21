@@ -1,5 +1,8 @@
+import { MAX_PREP_MIN } from "../constants/scheduling.constants";
 import { SCHEDULING_TEXTS } from "../constants/texts.constants";
 import {
+  checkRecord,
+  checkRef,
   checkStretch,
   collector,
   isTextList,
@@ -23,17 +26,9 @@ const validateCandidateQuery = (
   if (query.resourceIds !== undefined && !isTextList(query.resourceIds, 500))
     c.set("resourceIds", texts.invalid);
   c.int("quantity", query.quantity, 1, 100_000);
-  if (query.owner !== undefined) {
-    const owner = (query.owner ?? {}) as { type?: unknown; id?: unknown };
-    c.text("owner", owner.type, { required: true, max: 100 });
-    c.text("owner", owner.id, { required: true, max: 100 });
-  }
-  if (query.record !== undefined) {
-    const record = (query.record ?? {}) as Record<string, unknown>;
-    for (const field of ["kind", "groupType", "groupId"])
-      c.text("record", record[field], { max: 100 });
-    c.int("record", record.capacity, 0, 100_000);
-  }
+  c.int("prepMin", query.prepMin, 0, MAX_PREP_MIN);
+  if (query.owner !== undefined) checkRef(c, "owner", query.owner);
+  if (query.record !== undefined) checkRecord(c, query.record);
   c.bool("all", query.all);
   return c.fields;
 };

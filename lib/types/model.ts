@@ -46,6 +46,11 @@ type TimeRange = {
 type ResourceUse = {
   resourceId: ResourceId;
   quantity: number;
+  /**
+   * The minutes the resource stays taken after the record ends (hazırlık payı: a room aired, a
+   * device cleaned); left out when there are none.
+   */
+  prepMin?: number;
 };
 /** A resource (kaynak): what an appointment, a session or a plan entry takes. */
 type Resource = RecordMeta & {
@@ -102,6 +107,8 @@ type WorkingCalendar = RecordMeta & {
   name: string;
   /** The branch it is for; null: the company's (the default). */
   branch: string | null;
+  /** Only the resources that name it keep it: no branch's calendar, and not the company's. */
+  forResources: boolean;
   hours: WeekHours;
   /** Whether public holidays (`@handijitcom/tr-codes`) close it. */
   observeHolidays: boolean;
@@ -219,6 +226,9 @@ type PlanEntry = RecordMeta & {
   /** The record (`workorder.work_order`) and its id. */
   ownerType: string;
   ownerId: string;
+  /** The group it was saved with (`plan.saveGroup`: an appointment whose steps it is), or null. */
+  groupType: string | null;
+  groupId: string | null;
   title: string | null;
   startsAt: string;
   endsAt: string;
@@ -312,7 +322,10 @@ type Allocation = {
   resourceId: ResourceId;
   quantity: number;
   startsAt: string;
+  /** When the resource comes free: the record's end, and its preparation after it. */
   endsAt: string;
+  /** The minutes of `endsAt` that are preparation; left out when there are none. */
+  prepMin?: number;
   branch: string | null;
   title: string | null;
   groupName: string | null;

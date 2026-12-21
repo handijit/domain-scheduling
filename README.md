@@ -16,7 +16,8 @@ every resource it takes** (another record, more units than a countable resource 
 or a holiday, time away, a broken resource, a sector constraint). A refusal names what it meets;
 an override needs a reason the record and the journal keep. On top: **recurring series** on
 `@handijitcom/recurrence` rules, the **first resource to come free**, the **candidates** for a
-stretch (re-staffing), free times, occupancy, the calendar board, and the membership engine's
+stretch (re-staffing), the **times at which the steps of a visit fit** with every resource they
+need, those steps **saved as one group**, free times, occupancy, the calendar board, and the membership engine's
 **roll call**, status rules, cancellation window and **waiting list** with offers that run out.
 
 - **On the data contract.** Every table is declared with its class (`defineTable`), keyed by
@@ -32,7 +33,7 @@ stretch (re-staffing), free times, occupancy, the calendar board, and the member
   time, conflict sentences, validation, `SchedulingError`, the texts, the bridge),
   `@handijitcom/domain-scheduling/sqlite` (tables, migration, the service; no Node import of its
   own) and `@handijitcom/domain-scheduling/testing` (the service through data's local bridge).
-- **Tested**: 103 tests, 100 % statements, branches, functions and lines, on real SQLite; the
+- **Tested**: 143 tests, 100 % statements, branches, functions and lines, on real SQLite; the
   packed tarball installed and run in a clean project as ES module and CommonJS.
 
 ## Table of contents
@@ -149,6 +150,15 @@ scope).
 - **Holdings.** Every record keeps the resources it holds as JSON on its row; the derived table
   `scheduling_allocation` indexes them by resource and time (never synced). It is rewritten in the
   record's transaction; **after applying a sync package, call `rebuild()`**.
+- **Preparation (hazırlık payı).** `prepMin` on a resource a record holds keeps it from others for
+  those minutes after the record ends (a cabin aired, a device cleaned). It may run past closing
+  time; it may not run into another record. The holding on the board ends with it (`endsAt`,
+  `prepMin`).
+- **Groups of plan entries.** `plan.saveGroup` writes an appointment's steps together, all or
+  none: the group holds exactly the entries given (one without an `id` takes the place of its
+  owner's), and they never conflict with the ones they replace. A waiting step names only what
+  stays taken (the chair) or nothing. A resource used by several steps is prepared once, after the
+  last. The appointment itself then holds no resource (`resources: [], heldByPlan: true`).
 - **Conflict.** A unit resource holds one record at a time (back to back is fine); a countable
   resource holds as many units at once as its resolver's `capacity` says; a resource is open where
   its calendar (its own, its branch's, or the company's; none: always) and its availability (none:
@@ -162,6 +172,15 @@ scope).
   (`resources.registerConstraint(name, fn)` or the `constraints` option) that names the unsuitable
   resources of a record with a reason. A write meets them as `constraint` conflicts;
   `resources.candidates` leaves them out.
+- **Suggested times.** `slots.suggest` looks for the times at which every step finds its resources
+  free, open, in service and past the constraints. Needs with the same name (`as`) take one
+  resource through their steps. Times with a `preferred` resource come first, each group from the
+  earliest; at one time, the resource whose free time is left the least cut up is chosen. The steps
+  lie within `from` and `to` (`MAX_SLOT_DAYS` at most). A suggestion's steps are ready for
+  `plan.saveGroup`.
+- **A resource's own calendar.** `calendar.save({ forResources: true, … })` makes a calendar only
+  the resources that name it (`calendarId`) keep: a cage open day and night while the clinic is
+  closed.
 - **A calendar's day.** An exception's hours set the day; without hours the day is worked as usual
   (`behavior: "work"`), open until 13:00 (`halfDay`), or closed. `calendar.place(date)` says where
   work that falls on a day goes: the day, the next open day (`shift`), or nowhere (`skip`).
@@ -182,36 +201,78 @@ scope).
 
 ### Pure entry (`@handijitcom/domain-scheduling`)
 
-| Group      | Exports                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rules      | `calendarDay`, `availabilityOn`, `commonHours`, `uncovered`, `freeOn`, `minutesIn`, `peakUsage`, `saturated`, `earliestFit`, `cancelledOnTime`, `offerExpiry`                                                                                                                                                                                                              |
-| Wall-clock | `isWallTime`, `addMinutes`, `minutesBetween`, `overlaps`, `daysOf`, `startOf`, `endOf`, `instantOfWall`, `wallOfInstant`                                                                                                                                                                                                                                                   |
-| Sentences  | `conflictMessage`, `describeConflict`, `describeItem`, `describeStretch`, `SCHEDULING_TEXTS`, `mergeSchedulingTexts`, `fillText`                                                                                                                                                                                                                                           |
-| Validation | `validateResourceInput`, `validateAvailabilityInput`, `validateCalendarInput`, `validateCalendarExceptionInput`, `validateAppointmentInput`, `validateSessionInput`, `validateSeriesInput`, `validatePlanInput`, `validateStatusRuleInput`, `validateAwayInput`, `validateCandidateQuery`, `validateRange`                                                                 |
-| Errors     | `SchedulingError`, `isSchedulingError`, `schedulingError(texts, reason, values, fields, details)`, `fieldErrorsOf`, `hasErrors`                                                                                                                                                                                                                                            |
-| Constants  | `RESOURCE_KINDS`, `RESOURCE_STATUSES`, `APPOINTMENT_STATUSES`, `SESSION_STATUSES`, `SESSION_KINDS`, `ATTENDANCE_STATUSES`, `MARK_STATUSES`, `SEAT_STATUSES`, `ATTENDANCE_SOURCES`, `CONFLICT_KINDS`, `HALF_DAY_RULES`, `HOLIDAY_BEHAVIORS`, `DEFAULT_OFFERS`, `DEFAULT_STATUS_RULES`, the `MAX_*` limits, `SCHEDULING_EVENTS`, `SCHEDULING_RECORD_TYPES`, `OVERRIDE_EVENT` |
-| Bridge     | `createSchedulingClient`, `createSchedulingDispatcher`, `flattenSchedulingApi`, `nestSchedulingClient`, `SCHEDULING_API_METHODS`, `SCHEDULING_WRITE_METHODS`, `SCHEDULING_ERROR_REVIVERS`: the methods cross by their dotted names (`"sessions.save"`), the client is grouped like the service                                                                             |
+| Group      | Exports                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules      | `calendarDay`, `availabilityOn`, `commonHours`, `uncovered`, `freeOn`, `minutesIn`, `peakUsage`, `saturated`, `earliestFit`, `suggestSlots`, `prepWithinGroup`, `cancelledOnTime`, `offerExpiry`                                                                                                                                                                                            |
+| Wall-clock | `isWallTime`, `addMinutes`, `minutesBetween`, `overlaps`, `daysOf`, `startOf`, `endOf`, `instantOfWall`, `wallOfInstant`                                                                                                                                                                                                                                                                    |
+| Sentences  | `conflictMessage`, `describeConflict`, `describeItem`, `describeStretch`, `SCHEDULING_TEXTS`, `mergeSchedulingTexts`, `fillText`                                                                                                                                                                                                                                                            |
+| Validation | `validateResourceInput`, `validateAvailabilityInput`, `validateCalendarInput`, `validateCalendarExceptionInput`, `validateAppointmentInput`, `validateSessionInput`, `validateSeriesInput`, `validatePlanInput`, `validatePlanGroupInput`, `validateSlotQuery`, `validateStatusRuleInput`, `validateAwayInput`, `validateCandidateQuery`, `validateRange`                                   |
+| Errors     | `SchedulingError`, `isSchedulingError`, `schedulingError(texts, reason, values, fields, details)`, `fieldErrorsOf`, `hasErrors`                                                                                                                                                                                                                                                             |
+| Constants  | `RESOURCE_KINDS`, `RESOURCE_STATUSES`, `APPOINTMENT_STATUSES`, `SESSION_STATUSES`, `SESSION_KINDS`, `ATTENDANCE_STATUSES`, `MARK_STATUSES`, `SEAT_STATUSES`, `ATTENDANCE_SOURCES`, `CONFLICT_KINDS`, `HALF_DAY_RULES`, `HOLIDAY_BEHAVIORS`, `DEFAULT_OFFERS`, `DEFAULT_SLOTS`, `DEFAULT_STATUS_RULES`, the `MAX_*` limits, `SCHEDULING_EVENTS`, `SCHEDULING_RECORD_TYPES`, `OVERRIDE_EVENT` |
+| Bridge     | `createSchedulingClient`, `createSchedulingDispatcher`, `flattenSchedulingApi`, `nestSchedulingClient`, `SCHEDULING_API_METHODS`, `SCHEDULING_WRITE_METHODS`, `SCHEDULING_ERROR_REVIVERS`: the methods cross by their dotted names (`"sessions.save"`), the client is grouped like the service                                                                                              |
 
 ### Service (`@handijitcom/domain-scheduling/sqlite`)
 
 `createSchedulingService(ctx, { recurrence, holidays, resources, constraints, sessionKinds,
 writeGuard, onEvent, scope, statusFilter, seats, cancelWindowMin, offers, timeZone, texts })`,
 where `ctx` is `@handijitcom/data`'s context or an engine context `{ data, events }`
-(`@handijitcom/engine-kit`). `migrateSchedulingSchema(db)` (one step, version 1),
+(`@handijitcom/engine-kit`). `migrateSchedulingSchema(db)` (two steps, version 2),
 `schedulingSchemaVersion(db)`, `SCHEDULING_TABLES`, `SCHEDULING_SCHEMA_SQL`,
 `SCHEDULING_SCHEMA_VERSION`.
 
-| Group          | Methods                                                                                                                                                                                                                                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resources`    | `register(kind, resolver)`, `registerConstraint(name, fn)`, `save`, `get`, `list({ kind, status, branch, skills, search })`, `remove`, `firstFree({ at, kind, skills, branch, durationMin, quantity, filter })`, `candidates({ startsAt, endsAt, kind, skills, branch, region, resourceIds, quantity, owner, record, all })` |
-| `availability` | `save`, `list({ resourceId, from, to })`, `remove`, `openHours({ resourceId, from, to })`, `freeTimes({ resourceIds, from, to, minMinutes })`, `markAway({ resourceId, from, to, start, end, note })`                                                                                                                        |
-| `calendar`     | `save`, `get`, `list`, `remove`, `saveException({ …, halfDay, behavior })`, `removeException`, `exceptions(calendarId)`, `days({ from, to, calendarId, branch })`, `loadHolidays({ calendarId, year, behavior })`, `place({ date, calendarId, branch, fallback })`                                                           |
-| `appointments` | `save(input, { override })`, `get`, `list`, `setStatus`, `link(id, version, { type, id }, { arrive })`, `cancel(id, reason)`, `check`                                                                                                                                                                                        |
-| `sessions`     | `save(input, { override })`, `get`, `list`, `cancel(id, reason)`, `remove`, `check`, `previewSeries(series, range)`, `saveSeries(series, { override })`, `getSeries`, `listSeries`, `registerKinds(kinds)`, `kinds()`                                                                                                        |
-| `plan`         | `save(input, { override })`, `get`, `list`, `remove`, `check`, `board({ from, to, resourceIds, branch, kind })`                                                                                                                                                                                                              |
-| `attendance`   | `mark(sessionId, contactId, status, source, { note, makeup })`, `close(sessionId)`, `list`, `history({ contactId, from, to })`, `enroll`, `cancel`, `acceptOffer`, `expireOffers()`                                                                                                                                          |
-| `statusRules`  | `save({ status, …flags, version })`, `list()`                                                                                                                                                                                                                                                                                |
-| —              | `freeSlots({ filter, from, to })`, `occupancy({ resource, from, to })`, `rebuild()`                                                                                                                                                                                                                                          |
+| Group          | Methods                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resources`    | `register(kind, resolver)`, `registerConstraint(name, fn)`, `save`, `get`, `list({ kind, status, branch, subjectType, subjectId, skills, search })`, `remove`, `firstFree({ at, kind, skills, branch, durationMin, quantity, filter })`, `candidates({ startsAt, endsAt, kind, skills, branch, region, resourceIds, quantity, prepMin, owner, record, all })` |
+| `availability` | `save`, `list({ resourceId, from, to })`, `remove`, `openHours({ resourceId, from, to })`, `freeTimes({ resourceIds, from, to, minMinutes })`, `markAway({ resourceId, from, to, start, end, note })`                                                                                                                                                         |
+| `calendar`     | `save`, `get`, `list`, `remove`, `saveException({ …, halfDay, behavior })`, `removeException`, `exceptions(calendarId)`, `days({ from, to, calendarId, branch })`, `loadHolidays({ calendarId, year, behavior })`, `place({ date, calendarId, branch, fallback })`                                                                                            |
+| `appointments` | `save(input, { override })`, `get`, `list`, `setStatus`, `link(id, version, { type, id }, { arrive })`, `cancel(id, reason)`, `check`                                                                                                                                                                                                                         |
+| `sessions`     | `save(input, { override })`, `get`, `list`, `cancel(id, reason)`, `remove`, `check`, `previewSeries(series, range)`, `saveSeries(series, { override })`, `getSeries`, `listSeries`, `registerKinds(kinds)`, `kinds()`                                                                                                                                         |
+| `plan`         | `save(input, { override })`, `saveGroup({ group, entries }, { override })`, `get`, `list`, `remove`, `check`, `board({ from, to, resourceIds, branch, kind })`                                                                                                                                                                                                |
+| `slots`        | `suggest({ steps, from, to, gridMin, limit, branch, preferred, resourcePrepMin, customerBusy, group, owner, record })`                                                                                                                                                                                                                                        |
+| `attendance`   | `mark(sessionId, contactId, status, source, { note, makeup })`, `close(sessionId)`, `list`, `history({ contactId, from, to })`, `enroll`, `cancel`, `acceptOffer`, `expireOffers()`                                                                                                                                                                           |
+| `statusRules`  | `save({ status, …flags, version })`, `list()`                                                                                                                                                                                                                                                                                                                 |
+| —              | `freeSlots({ filter, from, to })`, `occupancy({ resource, from, to })`, `rebuild()`                                                                                                                                                                                                                                                                           |
+
+`staffResources(ctx, service, { subjectType, kind, texts })` puts an engine's people in the plan,
+one resource a person, known by the engine's type and id alone: `find`, `ofPerson`, `save` (a field
+left out keeps its value), `hours`, `saveHours` (replaced whole; no hours at all means open with the
+calendar), `markAbsent` (with the engine's records it meets, to plan again).
+
+```ts
+const staff = staffResources(ctx, scheduling, {
+  subjectType: "employee.staff",
+});
+const master = staff.save({ personId, name: "Hasan", skills: ["boya"] });
+
+const [slot] = scheduling.slots.suggest({
+  steps: [
+    {
+      minutes: 40,
+      needs: [
+        { kind: "person", skills: ["boya"] },
+        { kind: "chair", as: "chair" },
+      ],
+    },
+    { minutes: 35, needs: [{ kind: "chair", as: "chair" }] }, // the colour sets: only the chair is taken
+    {
+      minutes: 20,
+      needs: [{ kind: "person" }, { kind: "chair", as: "chair", prepMin: 5 }],
+    },
+  ],
+  from: "2026-11-16",
+  to: "2026-11-29",
+  preferred: [master.id],
+});
+
+scheduling.plan.saveGroup({
+  group: { type: "salon.appointment", id: appointmentId },
+  entries: slot.steps.map((step, index) => ({
+    ownerType: "salon.appointment_step",
+    ownerId: stepIds[index],
+    ...step, // startsAt, endsAt, resources
+  })),
+});
+```
 
 How the service engine's operations meet it: `planning.board` → `plan.board`;
 `planning.appointment.save` and `.cancel` → `appointments.save` and `.cancel`; `planning.assign`
@@ -245,20 +306,20 @@ shape a refusal's view of records outside the user's scope.
 
 Prefix `scheduling_` (data contract §2).
 
-| Table                           | Class     | What                                                                                                                                                   |
-| ------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scheduling_resource`           | main      | A resource: kind, name, `name_sort`, code, subject (`subject_type`, `subject_id`), skills, status, branch, region, calendar, daily minutes, attributes |
-| `scheduling_availability`       | main      | A resource's weekly hours (`weekday`) or a dated row (`date`, `available`)                                                                             |
-| `scheduling_calendar`           | main      | A working calendar: weekly hours (JSON), holidays observed, eves; unique per branch (`branch_key`)                                                     |
-| `scheduling_calendar_exception` | main      | A calendar's day with other hours, a half day and a behavior (unique `exception_key`)                                                                  |
-| `scheduling_appointment`        | main      | An appointment: wall-clock start and end, status, the customer's account (`account_id`), subject, link, resources (JSON)                               |
-| `scheduling_series`             | main      | A recurring series: rule (JSON), last day, the session fields                                                                                          |
-| `scheduling_session`            | main      | A session: wall-clock start and duration, seats, window, status, roll call closed; unique `occurrence_key`                                             |
-| `scheduling_plan`               | main      | A resource plan entry for an engine's record (`owner_type`, `owner_id`, e.g. `workorder.work_order`)                                                   |
-| `scheduling_attendance`         | main      | A participant: status, waiting place, offer, mark, source, make-up; unique `attendance_key`                                                            |
-| `scheduling_status_rule`        | main      | An attendance status's rule; unique `status`                                                                                                           |
-| `scheduling_allocation`         | derived   | The holdings by resource and time, rebuilt from the records (never synced)                                                                             |
-| `scheduling_schema`             | auxiliary | The version of the module's tables                                                                                                                     |
+| Table                           | Class     | What                                                                                                                                                              |
+| ------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scheduling_resource`           | main      | A resource: kind, name, `name_sort`, code, subject (`subject_type`, `subject_id`), skills, status, branch, region, calendar, daily minutes, attributes            |
+| `scheduling_availability`       | main      | A resource's weekly hours (`weekday`) or a dated row (`date`, `available`)                                                                                        |
+| `scheduling_calendar`           | main      | A working calendar: weekly hours (JSON), holidays observed, eves; unique per branch (`branch_key`), or only its resources'                                        |
+| `scheduling_calendar_exception` | main      | A calendar's day with other hours, a half day and a behavior (unique `exception_key`)                                                                             |
+| `scheduling_appointment`        | main      | An appointment: wall-clock start and end, status, the customer's account (`account_id`), subject, link, resources (JSON)                                          |
+| `scheduling_series`             | main      | A recurring series: rule (JSON), last day, the session fields                                                                                                     |
+| `scheduling_session`            | main      | A session: wall-clock start and duration, seats, window, status, roll call closed; unique `occurrence_key`                                                        |
+| `scheduling_plan`               | main      | A resource plan entry for an engine's record (`owner_type`, `owner_id`, e.g. `workorder.work_order`), with the group it was saved with (`group_type`, `group_id`) |
+| `scheduling_attendance`         | main      | A participant: status, waiting place, offer, mark, source, make-up; unique `attendance_key`                                                                       |
+| `scheduling_status_rule`        | main      | An attendance status's rule; unique `status`                                                                                                                      |
+| `scheduling_allocation`         | derived   | The holdings by resource and time, with the preparation in them (`prep_min`), rebuilt from the records (never synced)                                             |
+| `scheduling_schema`             | auxiliary | The version of the module's tables                                                                                                                                |
 
 ## Errors
 
@@ -268,7 +329,7 @@ Prefix `scheduling_` (data contract §2).
 | Code            | Reasons (`details.reason`)                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `INVALID`       | `invalid` (with `fields`), `unknownKind`, `resolverRequired`, `outsideHolidayCalendar`, `calendarExists`                  |
-| `NOT_FOUND`     | `notFound`, `subjectNotFound`                                                                                             |
+| `NOT_FOUND`     | `notFound`, `subjectNotFound`, `noResource`                                                                               |
 | `CONFLICT`      | `conflict` (with `details.conflicts`)                                                                                     |
 | `WRONG_STATUS`  | `notCancellable`, `sessionCancelled`, `attendanceClosed`, `alreadyEnrolled`, `noOffer`, `offerExpired` (`details.status`) |
 | `BLOCKED`       | `hasAttendance`                                                                                                           |
@@ -311,8 +372,8 @@ random calls of the pure functions and 600 random scenarios of 300 service steps
 
 | File                | Raw       | Gzip     | Brotli   | Gzip budget |
 | ------------------- | --------- | -------- | -------- | ----------- |
-| `build/index.mjs`   | 48.49 kB  | 14.24 kB | 12.38 kB | 15.50 kB    |
-| `build/sqlite.mjs`  | 122.57 kB | 25.75 kB | 21.50 kB | 28.00 kB    |
+| `build/index.mjs`   | 65.02 kB  | 18.80 kB | 16.26 kB | 20.50 kB    |
+| `build/sqlite.mjs`  | 138.40 kB | 29.30 kB | 24.67 kB | 31.50 kB    |
 | `build/testing.mjs` | 0.98 kB   | 0.52 kB  | 0.44 kB  | 0.80 kB     |
 
 | Entry       | ESM                 | CommonJS            | Types                                       |

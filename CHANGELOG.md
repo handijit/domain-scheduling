@@ -6,6 +6,37 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+### Added
+
+- `plan.saveGroup({ group, entries }, { override })`: the entries of a group (an appointment's
+  steps) written together, all or none, checked beside one another and never against the entries
+  they replace. `PlanEntry` carries `groupType` and `groupId`; `plan.list` filters by them.
+  `validatePlanGroupInput`.
+- `slots.suggest(query)`: the starting times at which steps that follow one another find every
+  resource they need free, open and suitable together, on a five-minute grid (`gridMin`, `limit`),
+  with preparation, waiting steps, one chair through several steps (`as`), preferred resources and
+  the customer's own times. The search itself is pure: `suggestSlots`. `validateSlotQuery`.
+- Preparation (hazırlık payı): `prepMin` on a resource a record holds (appointments, sessions,
+  plan entries) and on a candidate query keeps the resource from others after the record ends.
+  Holdings on the board end with it and say how much of them it is. `prepWithinGroup`.
+- `heldByPlan` on an appointment's input: it may name no resource (`resources: []`) when the plan of
+  its steps holds them. Without it an appointment still needs one.
+- `staffResources(ctx, service, { subjectType })` from `/sqlite`: an engine's people as resources
+  of the plan, with their weekly hours and the work an absence meets. The refusal `noResource`.
+- A calendar only its resources keep (`forResources: true`), beside the branches' and the
+  company's: a cage open day and night.
+- `resources.list` filters by `subjectType` and `subjectId`.
+- `DEFAULT_SLOTS`, `MAX_SLOTS`, `MAX_SLOT_DAYS`, `MAX_PREP_MIN`, `MAX_GROUP_ENTRIES`.
+
+### Changed
+
+- The module's schema is version 2: `scheduling_plan` gains `group_type` and `group_id`,
+  `scheduling_allocation` gains `prep_min`, all empty on the rows there are. The first step is
+  unchanged.
+- A sector constraint asked about a plan entry is told its group (`groupType`, `groupId`).
+
 ## [1.1.1] - 2026-12-19
 
 ### Changed

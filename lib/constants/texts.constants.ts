@@ -10,6 +10,7 @@ const SCHEDULING_TEXTS = {
     resolverRequired:
       "“{kind}” türündeki kaynağın adedini okuyacak bağlantı kurulmamış.",
     subjectNotFound: "Kaynağın bağlı olduğu kayıt bulunamadı.",
+    noResource: "Bu kişi planda yok; önce onu plana ekleyin.",
     conflict: "{message}",
     outsideHolidayCalendar:
       "{date} için resmî tatil takvimi yok; tarih {from} ile {to} arasında olmalı.",
@@ -54,6 +55,10 @@ const SCHEDULING_TEXTS = {
     untilRequired: "Kuralın bitişi yoksa son tarihi girin.",
     notMarkable: "Yoklamada bu durum seçilemez.",
     unknownSessionKind: "Bu seans türü tanımlı değil.",
+    groupEntries: "En çok {max} adım kaydedilebilir.",
+    slotSteps: "En az bir kaynak isteyen adımları girin.",
+    slotNeed: "Adımın kaynağını, türünü ya da yetkinliğini seçin.",
+    slotGrid: "Aralık bir günü tam bölmeli (5, 10, 15, 30 dakika gibi).",
   },
   conflicts: {
     overlap: "{resource} bu saatte dolu: {what}.",

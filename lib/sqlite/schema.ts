@@ -17,8 +17,8 @@ const PARTS =
   "parts_changes INTEGER NOT NULL DEFAULT 0 CHECK (parts_changes >= 0)";
 
 /**
- * The module's tables (declared in `SCHEDULING_TABLES`), in one step: the first release, no file
- * was made before.
+ * The module's first step, as released: files in use were made by it, so it never changes (a later
+ * column is a step of its own).
  *
  * - Main tables carry the common columns (data contract §3): a UUIDv7 `id`, `version` (the
  *   optimistic lock only), ISO 8601 `created_at` and `updated_at`, and `deleted_at`. Unique keys
@@ -256,11 +256,23 @@ CREATE INDEX scheduling_allocation_resource_idx
 CREATE INDEX scheduling_allocation_start_idx ON scheduling_allocation (starts_at);
 `;
 
-/** The version this package's service expects. */
-const SCHEDULING_SCHEMA_VERSION = 1;
+/**
+ * The second step, columns that stay empty on every row there is: the group a plan entry was saved
+ * with (`plan.saveGroup`) and the preparation inside a holding.
+ */
+const GROUP_AND_PREP_SQL = `
+ALTER TABLE scheduling_plan ADD COLUMN group_type TEXT;
+ALTER TABLE scheduling_plan ADD COLUMN group_id TEXT;
+CREATE INDEX scheduling_plan_group_idx
+  ON scheduling_plan (group_type, group_id) WHERE group_id IS NOT NULL AND deleted_at IS NULL;
+ALTER TABLE scheduling_allocation ADD COLUMN prep_min INTEGER;
+`;
 
-/** The steps, in order: one, the first release. */
-const STEPS: readonly string[] = [SCHEDULING_SCHEMA_SQL];
+/** The version this package's service expects. */
+const SCHEDULING_SCHEMA_VERSION = 2;
+
+/** The steps, in order. */
+const STEPS: readonly string[] = [SCHEDULING_SCHEMA_SQL, GROUP_AND_PREP_SQL];
 
 /** Options of `migrateSchedulingSchema`. */
 type MigrateSchedulingOptions = {

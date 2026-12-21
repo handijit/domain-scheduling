@@ -10,14 +10,20 @@ import type { Fields } from "../helpers/validation.helper";
 import type { FieldErrors } from "../types/errors";
 import type { AppointmentInput } from "../types/inputs";
 
-/** An appointment's fields to correct: its stretch, its resources and the records it names. */
+/**
+ * An appointment's fields to correct: its stretch, its resources (none only when the plan of its
+ * steps holds them, `heldByPlan`) and the records it names.
+ */
 const validateAppointmentInput = (
   input: AppointmentInput,
   texts: Fields = SCHEDULING_TEXTS.fields
 ): FieldErrors => {
   const c = collector(texts);
   checkStretch(c, input.startsAt, input.endsAt, texts);
-  checkUses(c, input.resources, texts);
+  c.bool("heldByPlan", input.heldByPlan);
+  checkUses(c, input.resources, texts, {
+    mayBeEmpty: input.heldByPlan === true,
+  });
   c.text("title", input.title);
   c.text("accountId", input.accountId, { max: 100 });
   if (blank(input.subjectType) !== blank(input.subjectId))

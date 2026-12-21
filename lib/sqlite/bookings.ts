@@ -1,24 +1,30 @@
 import type { SqlValue } from "@handijitcom/data/sqlite";
 import {
+  prepWithinGroup,
   SCHEDULING_EVENTS,
   SCHEDULING_RECORD_TYPES,
   validateAppointmentInput,
+  validatePlanGroupInput,
   validatePlanInput,
 } from "@handijitcom/domain-scheduling";
 import type {
+  Allocation,
   Appointment,
   AppointmentInput,
   AppointmentQuery,
   AppointmentStatus,
   Conflict,
   PlanEntry,
+  PlanGroupInput,
   PlanInput,
   PlanQuery,
+  RecordRef,
   SchedulingApi,
   WriteOptions,
 } from "@handijitcom/domain-scheduling";
 
-import type { Context, HeldResource } from "./context";
+import { allocationsOf } from "./context";
+import type { CheckRequest, Context, HeldResource, Holdings } from "./context";
 import { toAllocation, toAppointment, toPlanEntry } from "./rows";
 
 /** The statuses in which an appointment holds its resources. */
@@ -304,28 +310,112 @@ const createPlan = (
   ctx: Context,
   listResources: SchedulingApi["resources"]["list"]
 ): SchedulingApi["plan"] => {
+  const find = (id: string): PlanEntry | null => {
+    const row = ctx.stores.plan.get(id);
+    return row === undefined ? null : toPlanEntry(row);
+  };
   const get = (id: string): PlanEntry =>
-    toPlanEntry(ctx.found(ctx.stores.plan.get(id), "plan"));
+    ctx.found(find(id) ?? undefined, "plan");
   const conflictsOf = (
     input: PlanInput,
     id: string | null,
-    held: readonly HeldResource[]
+    held: readonly HeldResource[],
+    group: RecordRef | null,
+    among: Pick<CheckRequest, "pending" | "replacing"> = {}
   ): Conflict[] =>
     ctx.check({
       ownerType: PLAN,
       ownerId: id,
       stretch: { startsAt: input.startsAt, endsAt: input.endsAt },
       held,
+      ...among,
       subject: {
         record: "plan",
         id,
         kind: null,
         branch: input.branch ?? null,
-        groupType: null,
-        groupId: null,
+        groupType: group?.type ?? null,
+        groupId: group?.id ?? null,
         capacity: null,
       },
     });
+  const holdingsOf = (
+    input: PlanInput,
+    held: readonly HeldResource[]
+  ): Holdings => ({
+    resources: held.map(({ use }) => use),
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    branch: input.branch ?? null,
+    title: input.title ?? null,
+    groupName: null,
+    status: "planned",
+  });
+
+  /** An entry checked and about to be written. */
+  type Draft = {
+    input: PlanInput;
+    id: string;
+    previous: PlanEntry | null;
+    version: number;
+    held: readonly HeldResource[];
+    group: RecordRef | null;
+    conflicts: readonly Conflict[];
+  };
+  /** Writes an entry past its checks; `reason` stays on it when it met something. */
+  const write = (draft: Draft, reason: string | null): PlanEntry => {
+    const { input, id, previous, held, group, conflicts } = draft;
+    const holdings = holdingsOf(input, held);
+    const values = {
+      owner_type: input.ownerType,
+      owner_id: input.ownerId,
+      group_type: group?.type ?? null,
+      group_id: group?.id ?? null,
+      title: holdings.title,
+      starts_at: holdings.startsAt,
+      ends_at: holdings.endsAt,
+      branch: holdings.branch,
+      resources: holdings.resources,
+      note: input.note ?? null,
+      override_reason: reason,
+    };
+    ctx.guard({
+      record: "plan",
+      op: previous === null ? "insert" : "update",
+      value: {
+        ...input,
+        id,
+        groupType: values.group_type,
+        groupId: values.group_id,
+      },
+      previous,
+      session: null,
+    });
+    const entry = toPlanEntry(
+      previous === null
+        ? ctx.stores.plan.insert({ id, ...values })
+        : ctx.stores.plan.update(id, draft.version, values)
+    );
+    ctx.writeHoldings(PLAN, id, holdings);
+    ctx.journalOverride("scheduling_plan", id, conflicts, reason);
+    return entry;
+  };
+  const take = (previous: PlanEntry, version: number): PlanEntry => {
+    ctx.guard({
+      record: "plan",
+      op: "delete",
+      value: previous,
+      previous,
+      session: null,
+    });
+    const entry = toPlanEntry(ctx.stores.plan.remove(previous.id, version));
+    ctx.writeHoldings(PLAN, previous.id, null);
+    return entry;
+  };
+  const groupOf = (entry: PlanEntry | null): RecordRef | null =>
+    typeof entry?.groupType === "string"
+      ? { type: entry.groupType, id: entry.groupId as string }
+      : null;
 
   return {
     save: (input: PlanInput, options?: WriteOptions): PlanEntry => {
@@ -334,42 +424,84 @@ const createPlan = (
         const previous = input.id === undefined ? null : get(input.id);
         const id = previous?.id ?? ctx.newId();
         const held = ctx.holdResources(input.resources);
-        const conflicts = conflictsOf(input, id, held);
+        // An entry of a group changed by itself stays in it.
+        const group = groupOf(previous);
+        const conflicts = conflictsOf(input, id, held, group);
         const reason = ctx.settle(conflicts, options);
-        const values = {
-          owner_type: input.ownerType,
-          owner_id: input.ownerId,
-          title: input.title ?? null,
-          starts_at: input.startsAt,
-          ends_at: input.endsAt,
-          branch: input.branch ?? null,
-          resources: held.map(({ use }) => use),
-          note: input.note ?? null,
-          override_reason: reason,
-        };
-        ctx.guard({
-          record: "plan",
-          op: previous === null ? "insert" : "update",
-          value: { ...input, id },
-          previous,
-          session: null,
-        });
-        const entry = toPlanEntry(
-          previous === null
-            ? ctx.stores.plan.insert({ id, ...values })
-            : ctx.stores.plan.update(id, ctx.versionOf(input.version), values)
+        const version = previous === null ? 0 : ctx.versionOf(input.version);
+        return write(
+          { input, id, previous, version, held, group, conflicts },
+          reason
         );
-        ctx.writeHoldings(PLAN, id, {
-          resources: entry.resources,
-          startsAt: entry.startsAt,
-          endsAt: entry.endsAt,
-          branch: entry.branch,
-          title: entry.title,
-          groupName: null,
-          status: "planned",
+      });
+    },
+
+    /**
+     * A group's entries written together (an appointment's steps): each is checked beside the
+     * others of the group and never against the entries they replace, then all are written, or
+     * none. A refusal lists the conflicts of every entry.
+     */
+    saveGroup: (
+      { group, entries }: PlanGroupInput,
+      options?: WriteOptions
+    ): PlanEntry[] => {
+      ctx.invalid(validatePlanGroupInput({ group, entries }, ctx.texts.fields));
+      return ctx.tx(() => {
+        const left = ctx.stores.plan
+          .list({
+            where: "group_type = ? AND group_id = ?",
+            params: [group.type, group.id],
+            orderBy: "starts_at, id",
+          })
+          .map(toPlanEntry);
+        const replacing = new Set<string>(left.map((entry) => entry.id));
+        const pick = (
+          fits: (entry: PlanEntry) => boolean
+        ): PlanEntry | null => {
+          const at = left.findIndex(fits);
+          return at === -1 ? null : (left.splice(at, 1)[0] as PlanEntry);
+        };
+        // The entries named by id first, so an owner's match never takes one of them.
+        const named = entries.map(({ id }, index): PlanEntry | null => {
+          if (id === undefined) return null;
+          const own = pick((entry) => entry.id === id);
+          if (own !== null) return own;
+          const alone = get(id);
+          if (alone.groupType !== null)
+            ctx.invalid({ [`entries.${index}.id`]: ctx.texts.fields.invalid });
+          replacing.add(alone.id);
+          return alone;
         });
-        ctx.journalOverride("scheduling_plan", id, conflicts, reason);
-        return entry;
+        const pending: Allocation[] = [];
+        const drafts = prepWithinGroup(entries).map((input, index): Draft => {
+          const previous =
+            named[index] ??
+            pick(
+              (entry) =>
+                entry.ownerType === input.ownerType &&
+                entry.ownerId === input.ownerId
+            );
+          const id = previous?.id ?? ctx.newId();
+          const held = ctx.holdResources(input.resources);
+          const conflicts = conflictsOf(input, id, held, group, {
+            pending: [...pending],
+            replacing,
+          });
+          pending.push(...allocationsOf(PLAN, id, holdingsOf(input, held)));
+          const version =
+            input.id === undefined
+              ? (previous?.version ?? 0)
+              : ctx.versionOf(input.version);
+          return { input, id, previous, version, held, group, conflicts };
+        });
+        const reason = ctx.settle(
+          drafts.flatMap((draft) => draft.conflicts),
+          options
+        );
+        for (const entry of left) take(entry, entry.version);
+        return drafts.map((draft) =>
+          write(draft, draft.conflicts.length === 0 ? null : reason)
+        );
       });
     },
 
@@ -380,6 +512,9 @@ const createPlan = (
       if (query.ownerType !== undefined)
         where.add("owner_type = ?", query.ownerType);
       if (query.ownerId !== undefined) where.add("owner_id = ?", query.ownerId);
+      if (query.groupType !== undefined)
+        where.add("group_type = ?", query.groupType);
+      if (query.groupId !== undefined) where.add("group_id = ?", query.groupId);
       if (query.resourceId !== undefined)
         where.add(HOLDS_RESOURCE, query.resourceId);
       if (query.from !== undefined || query.to !== undefined) {
@@ -396,26 +531,15 @@ const createPlan = (
     },
 
     remove: (id: string, version: number): PlanEntry =>
-      ctx.tx(() => {
-        const previous = get(id);
-        ctx.guard({
-          record: "plan",
-          op: "delete",
-          value: previous,
-          previous,
-          session: null,
-        });
-        const entry = toPlanEntry(ctx.stores.plan.remove(id, version));
-        ctx.writeHoldings(PLAN, id, null);
-        return entry;
-      }),
+      ctx.tx(() => take(get(id), version)),
 
     check: (input: PlanInput): Conflict[] => {
       ctx.invalid(validatePlanInput(input, ctx.texts.fields));
       return conflictsOf(
         input,
         input.id ?? null,
-        ctx.holdResources(input.resources)
+        ctx.holdResources(input.resources),
+        groupOf(input.id === undefined ? null : find(input.id))
       );
     },
 

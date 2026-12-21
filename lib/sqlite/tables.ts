@@ -193,6 +193,8 @@ const plan = defineTable({
   columns: {
     owner_type: { type: "text" },
     owner_id: { type: "text" },
+    group_type: { type: "text", nullable: true },
+    group_id: { type: "text", nullable: true },
     title: { type: "text", nullable: true },
     starts_at: { type: "wall-time" },
     ends_at: { type: "wall-time" },
@@ -202,7 +204,7 @@ const plan = defineTable({
     override_reason: { type: "text", nullable: true },
   },
   description:
-    "A resource plan entry (kaynak planı): an engine's record (a work order) on resources from a planned start to a planned end.",
+    "A resource plan entry (kaynak planı): an engine's record (a work order) on resources from a planned start to a planned end, alone or saved with the others of its group (an appointment's steps).",
 });
 
 const attendance = defineTable({
@@ -258,6 +260,7 @@ const allocation = defineTable({
     title: { type: "text", nullable: true },
     group_name: { type: "text", nullable: true },
     status: { type: "text" },
+    prep_min: { type: "integer", nullable: true },
   },
   key: ["owner_type", "owner_id", "resource_id"],
   description:

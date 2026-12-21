@@ -13,13 +13,18 @@ const PURE_EXPORTS = [
   "ATTENDANCE_STATUSES",
   "CONFLICT_KINDS",
   "DEFAULT_OFFERS",
+  "DEFAULT_SLOTS",
   "DEFAULT_STATUS_RULES",
   "HALF_DAY_RULES",
   "HOLIDAY_BEHAVIORS",
   "MARK_STATUSES",
   "MAX_DURATION_MIN",
+  "MAX_GROUP_ENTRIES",
+  "MAX_PREP_MIN",
   "MAX_RANGE_DAYS",
   "MAX_SERIES_OCCURRENCES",
+  "MAX_SLOTS",
+  "MAX_SLOT_DAYS",
   "OVERRIDE_EVENT",
   "RESOURCE_KINDS",
   "RESOURCE_STATUSES",
@@ -62,9 +67,11 @@ const PURE_EXPORTS = [
   "offerExpiry",
   "overlaps",
   "peakUsage",
+  "prepWithinGroup",
   "saturated",
   "schedulingError",
   "startOf",
+  "suggestSlots",
   "uncovered",
   "validateAppointmentInput",
   "validateAvailabilityInput",
@@ -72,11 +79,13 @@ const PURE_EXPORTS = [
   "validateCalendarExceptionInput",
   "validateCalendarInput",
   "validateCandidateQuery",
+  "validatePlanGroupInput",
   "validatePlanInput",
   "validateRange",
   "validateResourceInput",
   "validateSeriesInput",
   "validateSessionInput",
+  "validateSlotQuery",
   "validateStatusRuleInput",
   "wallOfInstant",
 ] as const;
@@ -89,6 +98,7 @@ const SQLITE_EXPORTS = [
   "createSchedulingService",
   "migrateSchedulingSchema",
   "schedulingSchemaVersion",
+  "staffResources",
 ] as const;
 
 const TESTING_EXPORTS = ["asSchedulingClient"] as const;
@@ -113,7 +123,6 @@ describe("public entry points", () => {
       "distributeJobs",
       "validateDistributionInput",
       "validateExtraNeeds",
-      "validateSlotQuery",
     ])
       expect(Object.hasOwn(pure, name)).toBe(false);
     expect(Object.hasOwn(sqlite, "SCHEDULING_SCHEMA_V1_SQL")).toBe(false);

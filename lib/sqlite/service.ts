@@ -15,6 +15,7 @@ import type { SchedulingHost, SchedulingServiceOptions } from "./context";
 import { createResources } from "./resources";
 import { toAllocation, toAppointment, toPlanEntry, toSession } from "./rows";
 import { createSessions, sessionHoldings } from "./sessions";
+import { createSlots } from "./slots";
 
 /**
  * The module's service over the host's `@handijitcom/data` context (`createDataContext` in the
@@ -135,6 +136,7 @@ const createSchedulingService = (
     appointments: createAppointments(ctx),
     sessions: createSessions(ctx),
     plan: createPlan(ctx, resources.list),
+    slots: createSlots(ctx, resources.list),
     attendance,
     statusRules,
     freeSlots,

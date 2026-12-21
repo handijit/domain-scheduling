@@ -182,6 +182,7 @@ const REFUSAL_CODES: Readonly<
   unknownKind: "INVALID",
   resolverRequired: "INVALID",
   subjectNotFound: "NOT_FOUND",
+  noResource: "NOT_FOUND",
   conflict: "CONFLICT",
   outsideHolidayCalendar: "INVALID",
   calendarExists: "INVALID",
@@ -201,6 +202,16 @@ const MAX_RANGE_DAYS = 400;
 const MAX_DURATION_MIN = 10_080;
 /** The most occurrences one series writes in one call. */
 const MAX_SERIES_OCCURRENCES = 1_000;
+/** The longest preparation after a record on a resource, in minutes (a day). */
+const MAX_PREP_MIN = 1_440;
+/** The most entries one group of the plan holds. */
+const MAX_GROUP_ENTRIES = 100;
+/** The longest stretch a slot search looks through, in days. */
+const MAX_SLOT_DAYS = 92;
+/** The most starting times one slot search gives. */
+const MAX_SLOTS = 100;
+/** A slot search's grid (minutes) and how many starting times it gives, unless told. */
+const DEFAULT_SLOTS = Object.freeze({ gridMin: 5, limit: 10 });
 
 export {
   APPOINTMENT_STATUSES,
@@ -208,13 +219,18 @@ export {
   ATTENDANCE_STATUSES,
   CONFLICT_KINDS,
   DEFAULT_OFFERS,
+  DEFAULT_SLOTS,
   DEFAULT_STATUS_RULES,
   HALF_DAY_RULES,
   HOLIDAY_BEHAVIORS,
   MARK_STATUSES,
   MAX_DURATION_MIN,
+  MAX_GROUP_ENTRIES,
+  MAX_PREP_MIN,
   MAX_RANGE_DAYS,
   MAX_SERIES_OCCURRENCES,
+  MAX_SLOT_DAYS,
+  MAX_SLOTS,
   OVERRIDE_EVENT,
   REFUSAL_CODES,
   RESOURCE_KINDS,

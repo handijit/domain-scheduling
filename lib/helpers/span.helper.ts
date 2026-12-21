@@ -59,14 +59,21 @@ const intersect = (a: readonly Span[], b: readonly Span[]): Span[] =>
 
 /** The spans of `a` that `b` leaves. */
 const subtract = (a: readonly Span[], b: readonly Span[]): Span[] => {
-  let rest = union(a);
-  for (const [cutStart, cutEnd] of union(b))
-    rest = rest
-      .flatMap(([start, end]): Span[] => [
-        [start, Math.min(end, cutStart)],
-        [Math.max(start, cutEnd), end],
-      ])
-      .filter(([start, end]) => end > start);
+  const cuts = union(b);
+  const rest: Span[] = [];
+  // Both sides are in order, so the cuts that end before a span are behind every later one too.
+  let first = 0;
+  for (const [start, end] of union(a)) {
+    while (first < cuts.length && (cuts[first] as Span)[1] <= start) first += 1;
+    let at = start;
+    for (let index = first; index < cuts.length; index += 1) {
+      const [cutStart, cutEnd] = cuts[index] as Span;
+      if (cutStart >= end) break;
+      if (cutStart > at) rest.push([at, cutStart]);
+      at = Math.max(at, cutEnd);
+    }
+    if (at < end) rest.push([at, end]);
+  }
   return rest;
 };
 

@@ -67,10 +67,11 @@ const createCalendar = (ctx: Context): SchedulingApi["calendar"] => {
     save: (input: CalendarInput): WorkingCalendar => {
       ctx.invalid(validateCalendarInput(input, ctx.texts.fields));
       const branch = input.branch ?? null;
+      const id = input.id ?? ctx.newId();
       const values = {
         name: input.name.trim(),
         branch,
-        branch_key: branch ?? "",
+        branch_key: input.forResources === true ? `#${id}` : (branch ?? ""),
         hours: cleanHours(input.hours),
         observe_holidays: input.observeHolidays ?? true,
         half_days: input.halfDays ?? "holiday",
@@ -85,7 +86,7 @@ const createCalendar = (ctx: Context): SchedulingApi["calendar"] => {
           ctx.fail("calendarExists");
         return toCalendar(
           input.id === undefined
-            ? ctx.stores.calendar.insert(values)
+            ? ctx.stores.calendar.insert({ id, ...values })
             : ctx.stores.calendar.update(
                 input.id,
                 ctx.versionOf(input.version),

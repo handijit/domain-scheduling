@@ -20,11 +20,13 @@ import type {
   HolidayBehavior,
   Resource,
   ResourceStatus,
+  ResourceUse,
   Series,
   Session,
   SessionStatus,
   StatusFlags,
   StatusRule,
+  Stretch,
   TimeRange,
   WeekHours,
 } from "./model";
@@ -35,6 +37,8 @@ import type {
 type ResourceUseInput = {
   resourceId: ResourceId | string;
   quantity?: number;
+  /** The minutes it stays taken after the record ends (hazırlık payı); default 0. */
+  prepMin?: number;
 };
 /** Writing a resource: a new one without `id`, a change with `id` and `version`. */
 type ResourceInput = {
@@ -60,6 +64,9 @@ type ResourceQuery = {
   kind?: string;
   status?: ResourceStatus;
   branch?: string | null;
+  /** The record the resource is (`employee.staff` and its id). */
+  subjectType?: string;
+  subjectId?: string;
   /** Resources with every one of these skills. */
   skills?: readonly string[];
   /** Folded text search over the name and the code. */
@@ -85,6 +92,11 @@ type CalendarInput = {
   version?: number;
   name: string;
   branch?: string | null;
+  /**
+   * A calendar only the resources that name it keep (a cage open day and night); it takes no
+   * branch. Default false: the branch's, or the company's.
+   */
+  forResources?: boolean;
   hours: WeekHours;
   observeHolidays?: boolean;
   halfDays?: HalfDayRule;
@@ -145,7 +157,13 @@ type AppointmentInput = {
   version?: number;
   startsAt: string;
   endsAt: string;
+  /** What it holds: at least one, unless `heldByPlan`. */
   resources: readonly ResourceUseInput[];
+  /**
+   * Its steps in the plan hold the resources (`plan.saveGroup`), so it may name none itself. Not
+   * kept: every save or check of such an appointment says so. Default false.
+   */
+  heldByPlan?: boolean;
   title?: string | null;
   /** The customer's account (`party.account`), or null. */
   accountId?: string | null;
@@ -257,6 +275,8 @@ type CandidateQuery = {
   resourceIds?: readonly (ResourceId | string)[];
   /** Units needed of a countable resource; default 1. */
   quantity?: number;
+  /** The minutes it must stay free after the stretch; default 0. */
+  prepMin?: number;
   /** The record being moved or re-staffed: its own holdings do not count. */
   owner?: {
     type: string;
@@ -317,10 +337,28 @@ type PlanInput = {
   branch?: string | null;
   note?: string | null;
 };
+/** A record of the engine: its polymorphic type and its id. */
+type RecordRef = {
+  type: string;
+  id: string;
+};
+/**
+ * Writing the entries of a group together (an appointment's steps): the group holds exactly these
+ * afterwards. An entry without `id` takes the place of the group's entry of the same owner, or is
+ * new; the group's entries not given go; no entries clears the group. An entry may hold no
+ * resource (a waiting step), which keeps its time in the plan.
+ */
+type PlanGroupInput = {
+  /** The record the entries belong to (`salon.appointment`). */
+  group: RecordRef;
+  entries: readonly PlanInput[];
+};
 /** Reading plan entries. */
 type PlanQuery = {
   ownerType?: string;
   ownerId?: string;
+  groupType?: string;
+  groupId?: string;
   resourceId?: ResourceId | string;
   from?: string;
   to?: string;
@@ -329,6 +367,62 @@ type PlanQuery = {
 type MarkOptions = {
   note?: string | null;
   makeup?: boolean;
+};
+/**
+ * A resource a step needs: any one that fits every filter given (at least one of `resourceIds`,
+ * `kind` and `skills`). Two assistants are two needs.
+ */
+type SlotNeed = {
+  /** The resources to choose from. */
+  resourceIds?: readonly (ResourceId | string)[];
+  kind?: string;
+  /** Every one of these skills. */
+  skills?: readonly string[];
+  /** Units of a countable resource; default 1. */
+  quantity?: number;
+  /** The minutes it stays taken after the step; default 0. */
+  prepMin?: number;
+  /** A name shared by needs of several steps that one resource must serve (the same chair). */
+  as?: string;
+};
+/** A step of what is being booked; the steps follow one another without a gap. */
+type SlotStep = {
+  minutes: number;
+  /** What it holds; none for a waiting step that frees everyone. */
+  needs: readonly SlotNeed[];
+  /** Whether the customer must be there (see `customerBusy`); default true. */
+  holdsCustomer?: boolean;
+};
+/** Asking when steps can be booked, every resource they need free together. */
+type SlotQuery = {
+  steps: readonly SlotStep[];
+  /** The days (both included) or wall times the steps lie within, `MAX_SLOT_DAYS` at most. */
+  from: string;
+  to: string;
+  /** Minutes between the starting times tried, a divisor of a day; default 5. */
+  gridMin?: number;
+  /** How many starting times to give; default 10, at most `MAX_SLOTS`. */
+  limit?: number;
+  branch?: string | null;
+  /** Resources to choose first (the customer's usual one); times with them come first. */
+  preferred?: readonly (ResourceId | string)[];
+  /** Preparation by resource id, when it is the resource's own; the longer of it and the need's. */
+  resourcePrepMin?: Readonly<Record<string, number>>;
+  /** Stretches in which the customer is taken already. */
+  customerBusy?: readonly Stretch[];
+  /** The group being moved (`plan.saveGroup`): its own entries do not count. */
+  group?: RecordRef;
+  /** The record being moved (`scheduling.appointment`): its own holdings do not count. */
+  owner?: RecordRef;
+  /** The record it is for, as the sector constraints see it. */
+  record?: CandidateRecord;
+};
+/** A starting time that fits, with the resources chosen, ready for `plan.saveGroup`. */
+type SlotSuggestion = Stretch & {
+  /** Whether a preferred resource is among the chosen ones. */
+  preferred: boolean;
+  /** Each step's stretch, and what serves its needs in their order. */
+  steps: (Stretch & { resources: ResourceUse[] })[];
 };
 /** What closing a roll call reported. */
 type CloseResult = {
@@ -437,9 +531,11 @@ export type {
   Occupancy,
   OfferSweep,
   PlaceQuery,
+  PlanGroupInput,
   PlanInput,
   PlanQuery,
   PlanningConstraint,
+  RecordRef,
   ResourceInput,
   ResourceQuery,
   ResourceUseInput,
@@ -450,6 +546,10 @@ export type {
   SessionInput,
   SessionQuery,
   SlotFilter,
+  SlotNeed,
+  SlotQuery,
+  SlotStep,
+  SlotSuggestion,
   StatusRuleInput,
   WriteOptions,
 };

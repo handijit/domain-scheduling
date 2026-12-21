@@ -1,7 +1,10 @@
 import { isCalendarDate } from "@handijitcom/data";
 import { isTimeOfDay } from "@handijitcom/date";
 
-import { MAX_DURATION_MIN } from "../constants/scheduling.constants";
+import {
+  MAX_DURATION_MIN,
+  MAX_PREP_MIN,
+} from "../constants/scheduling.constants";
 import type { SchedulingTexts } from "../constants/texts.constants";
 import fillText from "../modules/fill-text";
 import isWallTime from "../modules/is-wall-time";
@@ -136,23 +139,48 @@ const isTextList = (value: unknown, max: number): boolean =>
     (each) => isText(each) && each.trim() !== "" && each.length <= 100
   );
 
-/** The resources of a record: at least one, each once, a whole quantity. */
-const checkUses = (c: Collector, uses: unknown, fields: Fields): void => {
+/**
+ * The resources of a record: at least one (or none, when `mayBeEmpty`), each once, a whole
+ * quantity and a preparation of at most a day.
+ */
+const checkUses = (
+  c: Collector,
+  uses: unknown,
+  fields: Fields,
+  { mayBeEmpty = false }: { mayBeEmpty?: boolean } = {}
+): void => {
   const list = Array.isArray(uses) ? (uses as unknown[]) : null;
   const ids = (list ?? []).map(
     (use) => (use as ResourceUseInput | null)?.resourceId
   );
   if (
     list === null ||
-    list.length === 0 ||
+    (list.length === 0 && !mayBeEmpty) ||
     list.length > 50 ||
     !ids.every(isText) ||
     new Set(ids).size !== ids.length
   )
     c.set("resources", fields.resources);
   else
-    for (const use of list as ResourceUseInput[])
+    for (const use of list as ResourceUseInput[]) {
       c.int("resources", use.quantity, 1, 100_000);
+      c.int("resources", use.prepMin, 0, MAX_PREP_MIN);
+    }
+};
+
+/** A record named by its type and id. */
+const checkRef = (c: Collector, field: string, value: unknown): void => {
+  const ref = (value ?? {}) as { type?: unknown; id?: unknown };
+  c.text(field, ref.type, { required: true, max: 100 });
+  c.text(field, ref.id, { required: true, max: 100 });
+};
+
+/** The record a search is for, as the sector constraints see it. */
+const checkRecord = (c: Collector, value: unknown): void => {
+  const record = (value ?? {}) as Record<string, unknown>;
+  for (const field of ["kind", "groupType", "groupId"])
+    c.text("record", record[field], { max: 100 });
+  c.int("record", record.capacity, 0, 100_000);
 };
 
 /** A stretch of wall time no longer than the module allows. */
@@ -217,6 +245,8 @@ export {
   blank,
   checkHours,
   checkRange,
+  checkRecord,
+  checkRef,
   checkSessionFields,
   checkStretch,
   checkUses,
@@ -225,4 +255,4 @@ export {
   isTextList,
   NOTE_MAX,
 };
-export type { Fields };
+export type { Collector, Fields };

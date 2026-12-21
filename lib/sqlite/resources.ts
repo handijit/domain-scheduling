@@ -21,7 +21,7 @@ import type {
 
 import { sortKeyTr } from "@handijitcom/tr";
 
-import { COUNTABLE, KIND } from "./context";
+import { COUNTABLE, KIND, useOf } from "./context";
 import type { Context } from "./context";
 import { toAllocation, toResource } from "./rows";
 
@@ -41,6 +41,14 @@ const createResources = (ctx: Context): SchedulingApi["resources"] => {
     if (query.branch !== undefined) {
       where.push("branch IS ?");
       params.push(query.branch);
+    }
+    if (query.subjectType !== undefined) {
+      where.push("subject_type = ?");
+      params.push(query.subjectType);
+    }
+    if (query.subjectId !== undefined) {
+      where.push("subject_id = ?");
+      params.push(query.subjectId);
     }
     if (query.search !== undefined && query.search.trim() !== "") {
       where.push("search LIKE ?");
@@ -217,7 +225,7 @@ const createResources = (ctx: Context): SchedulingApi["resources"] => {
             stretch,
             held: [
               {
-                use: { resourceId: resource.id, quantity },
+                use: useOf(resource.id, quantity, query.prepMin),
                 resource,
                 capacity: ctx.capacityOf(resource),
               },

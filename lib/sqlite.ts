@@ -19,6 +19,16 @@ import {
 } from "./sqlite/schema";
 import type { MigrateSchedulingOptions } from "./sqlite/schema";
 import { createSchedulingService } from "./sqlite/service";
+import staffResources from "./sqlite/staff-resources";
+import type {
+  AbsenceInput,
+  AbsenceResult,
+  AffectedRecord,
+  StaffHours,
+  StaffResourceInput,
+  StaffResources,
+  StaffResourcesOptions,
+} from "./sqlite/staff-resources";
 import { SCHEDULING_TABLES } from "./sqlite/tables";
 
 export {
@@ -29,8 +39,12 @@ export {
   SCHEDULING_SCHEMA_VERSION,
   SCHEDULING_TABLES,
   schedulingSchemaVersion,
+  staffResources,
 };
 export type {
+  AbsenceInput,
+  AbsenceResult,
+  AffectedRecord,
   GuardEvent,
   HolidayPort,
   MigrateSchedulingOptions,
@@ -39,5 +53,9 @@ export type {
   SchedulingHost,
   SchedulingServiceOptions,
   ScopePort,
+  StaffHours,
+  StaffResourceInput,
+  StaffResources,
+  StaffResourcesOptions,
   WriteGuard,
 };
