@@ -51,6 +51,7 @@ need, those steps **saved as one group**, free times, occupancy, the calendar bo
 - [Bundle size](#bundle-size)
 - [TypeScript](#typescript)
 - [FAQ and troubleshooting](#faq-and-troubleshooting)
+- [Merged cards](#merged-cards)
 - [Contributing](#contributing)
 - [Releasing](#releasing)
 - [License](#license)
@@ -397,6 +398,27 @@ a program holds one `SchedulingError` class whichever entry threw.
 - **"“lift” kaynak türü tanımlı değil."**: the engine has not registered the kind; pass
   `resources: { lift: {} }` or call `resources.register`.
 - **The board is empty after a sync**: call `rebuild()` after applying a sync package.
+
+## Merged cards
+
+When two cards become one, `moveSubject(type, fromId, toId, reason?)` moves appointments, plan
+entries, resources and attendances, and the attendances' keys. Call it from domain-party's hooks,
+inside the merge's transaction; a merge refused later takes everything back.
+
+```ts
+const party = createPartyStore(data, {
+  onContactMerge: (from, to) => {
+    service.moveSubject("party.contact", from, to);
+  },
+  onAccountMerge: (from, to) => {
+    service.moveSubject("party.account", from, to);
+  },
+});
+```
+
+It answers `{ moved, merged }`; each moved row is journaled and keeps its version. One session's two
+attendances become one: a roll-call mark before a seat, a seat before the queue, the queue before a
+cancellation (`merged` counts them).
 
 ## Contributing
 

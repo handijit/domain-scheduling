@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+### Added
+
+- `moveSubject(type, fromId, toId, reason?)`: when two cards become one, moves appointments, plan
+  entries, resources and attendances, and the attendances' keys inside the merge's transaction
+  (`SubjectMover`, `SubjectMove`). One session's two attendances become one: a roll-call mark
+  before a seat, a seat before the queue, the queue before a cancellation (`merged` counts them).
+
 ## [1.2.0] - 2026-12-22
 
 ### Added

@@ -16,6 +16,8 @@ import { createResources } from "./resources";
 import { toAllocation, toAppointment, toPlanEntry, toSession } from "./rows";
 import { createSessions, sessionHoldings } from "./sessions";
 import { createSlots } from "./slots";
+import { createSubjectMover } from "./subject-move";
+import type { SubjectMover } from "./subject-move";
 
 /**
  * The module's service over the host's `@handijitcom/data` context (`createDataContext` in the
@@ -32,7 +34,7 @@ import { createSlots } from "./slots";
 const createSchedulingService = (
   host: SchedulingHost,
   options: SchedulingServiceOptions = {}
-): SchedulingApi => {
+): SchedulingApi & SubjectMover => {
   const ctx = createContext(host, options);
   const resources = createResources(ctx);
   const { attendance, statusRules, freeSlots } = createAttendance(ctx);
@@ -130,6 +132,7 @@ const createSchedulingService = (
     });
 
   return {
+    ...createSubjectMover(ctx),
     resources,
     availability: createAvailability(ctx),
     calendar: createCalendar(ctx),

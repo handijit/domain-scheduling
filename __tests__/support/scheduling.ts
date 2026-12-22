@@ -8,6 +8,7 @@ import { isSchedulingError } from "../../lib/index";
 import type {
   SchedulingEvent,
   SchedulingServiceOptions,
+  SubjectMover,
 } from "../../lib/sqlite";
 import {
   createSchedulingService,
@@ -43,7 +44,7 @@ const setup = (
   });
   const events: SchedulingEvent[] = [];
   const counts = new Map<string, number>();
-  const service: SchedulingApi = createSchedulingService(data, {
+  const service: SchedulingApi & SubjectMover = createSchedulingService(data, {
     onEvent: (event) => events.push(event),
     resources: {
       // The service engine's lifts, a kind of its own (the module knows person, object, countable).
