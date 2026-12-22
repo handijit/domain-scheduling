@@ -424,7 +424,7 @@ const createContext = (
       const resource = found(resourceRow(input.resourceId), "resource");
       const capacity = capacityOf(resource);
       const quantity = input.quantity ?? 1;
-      if (quantity > 1 && resource.kind !== COUNTABLE)
+      if (quantity > 1 && resource.kind !== COUNTABLE && capacity <= 1)
         invalid({ resources: texts.fields.invalid });
       return {
         use: useOf(resource.id, quantity, input.prepMin),
@@ -674,7 +674,8 @@ const createContext = (
             each.endsAt > taken.startsAt
         ),
       ];
-      if (resource.kind !== COUNTABLE)
+      // A kind whose resolver counts more than one unit is counted as a countable one is.
+      if (resource.kind !== COUNTABLE && capacity <= 1)
         for (const other of others)
           conflicts.push({ ...base, kind: "overlap", item: itemOf(other) });
       else {

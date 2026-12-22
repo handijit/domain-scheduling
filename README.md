@@ -161,7 +161,8 @@ scope).
   stays taken (the chair) or nothing. A resource used by several steps is prepared once, after the
   last. The appointment itself then holds no resource (`resources: [], heldByPlan: true`).
 - **Conflict.** A unit resource holds one record at a time (back to back is fine); a countable
-  resource holds as many units at once as its resolver's `capacity` says; a resource is open where
+  resource, or one of the engine's kinds whose resolver's `capacity` is above 1, holds as many units
+  at once as `capacity` says; a resource is open where
   its calendar (its own, its branch's, or the company's; none: always) and its availability (none:
   always) meet. Cancelled appointments and sessions and no-shows hold nothing. The check ignores
   the user's scope; what a refusal shows does not (a record out of scope shows its branch, day,

@@ -81,7 +81,10 @@ type ResourceResolver = {
   ) => {
     name?: string;
   } | null;
-  /** How many units can be used at once. Required for `countable`; others hold one. */
+  /**
+   * How many units can be used at once. Required for `countable`. Another kind without it holds
+   * one record; with a count above 1 (a wet area for three) it is counted as `countable` is.
+   */
   capacity?: (resource: Resource) => number;
 };
 /** Any service method, as data's dispatcher and client hold them. */

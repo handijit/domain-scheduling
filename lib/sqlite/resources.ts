@@ -217,8 +217,11 @@ const createResources = (ctx: Context): SchedulingApi["resources"] => {
               resource.region === region)
         )
         .map((resource): Candidate => {
+          const capacity = ctx.capacityOf(resource);
           const quantity =
-            resource.kind === COUNTABLE ? (query.quantity ?? 1) : 1;
+            resource.kind === COUNTABLE || capacity > 1
+              ? (query.quantity ?? 1)
+              : 1;
           const conflicts = ctx.check({
             ownerType: query.owner?.type ?? "",
             ownerId: query.owner?.id ?? null,
@@ -227,7 +230,7 @@ const createResources = (ctx: Context): SchedulingApi["resources"] => {
               {
                 use: useOf(resource.id, quantity, query.prepMin),
                 resource,
-                capacity: ctx.capacityOf(resource),
+                capacity,
               },
             ],
             subject: {

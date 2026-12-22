@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
+### Added
+
+- A kind the engine registers may count units too: a resource whose resolver's `capacity` is above
+  1 (a wet area for three) takes that many records at once, as a `countable` one does, in the
+  conflict check, the suggested times and the candidates.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added

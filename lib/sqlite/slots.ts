@@ -80,8 +80,11 @@ const createSlots = (
     const hours = ctx.hoursReader(resource, days);
     return {
       id: resource.id,
-      // As the conflict check reads it: only a countable resource takes two records at once.
-      capacity: resource.kind === COUNTABLE ? ctx.capacityOf(resource) : 1,
+      // As the conflict check reads it: a unit resource takes one record whatever its count says.
+      capacity:
+        resource.kind === COUNTABLE
+          ? ctx.capacityOf(resource)
+          : Math.max(1, ctx.capacityOf(resource)),
       open: daysOf(stretch.startsAt, stretch.endsAt).flatMap((date) =>
         hours.openOn(date).map((range) => stretchOn(date, range))
       ),
