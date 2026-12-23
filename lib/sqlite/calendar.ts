@@ -356,8 +356,9 @@ const createAvailability = (ctx: Context): SchedulingApi["availability"] => {
         const hours = ctx.hoursReader(owner);
         const holdings = ctx
           .all(
-            "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at < ? AND ends_at > ?",
+            "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at >= ? AND starts_at < ? AND ends_at > ?",
             owner.id,
+            ctx.heldSince(stretch.startsAt),
             stretch.endsAt,
             stretch.startsAt
           )

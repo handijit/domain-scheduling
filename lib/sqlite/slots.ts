@@ -1,7 +1,6 @@
 import {
   addMinutes,
   daysOf,
-  MAX_DURATION_MIN,
   MAX_PREP_MIN,
   SCHEDULING_RECORD_TYPES,
   suggestSlots,
@@ -88,13 +87,13 @@ const createSlots = (
       open: daysOf(stretch.startsAt, stretch.endsAt).flatMap((date) =>
         hours.openOn(date).map((range) => stretchOn(date, range))
       ),
-      // No holding is longer than a record and its preparation, so the years before the days
-      // searched are never read; a preparation after the last step may run past them.
+      // The years before the days searched are never read; a preparation after the last step may
+      // run past them.
       holdings: ctx
         .all(
           "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at >= ? AND starts_at < ? AND ends_at > ?",
           resource.id,
-          addMinutes(stretch.startsAt, -(MAX_DURATION_MIN + MAX_PREP_MIN)),
+          ctx.heldSince(stretch.startsAt),
           addMinutes(stretch.endsAt, MAX_PREP_MIN),
           stretch.startsAt
         )

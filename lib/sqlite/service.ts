@@ -44,8 +44,9 @@ const createSchedulingService = (
     const resource = resources.get(query.resource);
     const items = ctx
       .all(
-        "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at < ? AND ends_at > ? ORDER BY starts_at, owner_id",
+        "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at >= ? AND starts_at < ? AND ends_at > ? ORDER BY starts_at, owner_id",
         resource.id,
+        ctx.heldSince(stretch.startsAt),
         stretch.endsAt,
         stretch.startsAt
       )

@@ -45,6 +45,7 @@ const SCHEDULING_TEXTS = {
     wallTime: "Tarih ve saati birlikte girin.",
     endBeforeStart: "Bitiş başlangıçtan sonra olmalı.",
     tooLongDuration: "Süre en çok {max} dakika olabilir.",
+    tooLongStretch: "Başlangıçla bitiş arası en çok {max} gün olabilir.",
     wholeNumber: "{min} ile {max} arasında bir tam sayı girin.",
     weekdayOrDate:
       "Haftanın bir gününü ya da bir tarih seçin, ikisini birden değil.",

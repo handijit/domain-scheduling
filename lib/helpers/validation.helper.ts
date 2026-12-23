@@ -3,6 +3,7 @@ import { isTimeOfDay } from "@handijitcom/date";
 
 import {
   MAX_DURATION_MIN,
+  MAX_STRETCH_DAYS,
   MAX_PREP_MIN,
 } from "../constants/scheduling.constants";
 import type { SchedulingTexts } from "../constants/texts.constants";
@@ -195,10 +196,10 @@ const checkStretch = (
   if (isWallTime(startsAt) && isWallTime(endsAt)) {
     const minutes = minutesBetween(startsAt, endsAt);
     if (minutes <= 0) c.set("endsAt", fields.endBeforeStart);
-    else if (minutes > MAX_DURATION_MIN)
+    else if (minutes > MAX_STRETCH_DAYS * 1440)
       c.set(
         "endsAt",
-        fillText(fields.tooLongDuration, { max: MAX_DURATION_MIN })
+        fillText(fields.tooLongStretch, { max: MAX_STRETCH_DAYS })
       );
   }
 };

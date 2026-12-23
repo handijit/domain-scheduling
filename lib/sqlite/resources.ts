@@ -154,8 +154,9 @@ const createResources = (ctx: Context): SchedulingApi["resources"] => {
       }).filter(keep)) {
         const holdings = ctx
           .all(
-            "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND ends_at > ? ORDER BY starts_at",
+            "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at >= ? AND ends_at > ? ORDER BY starts_at",
             resource.id,
+            ctx.heldSince(query.at),
             query.at
           )
           .map(toAllocation);

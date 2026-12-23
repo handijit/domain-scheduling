@@ -414,3 +414,36 @@ describe("speed of the search", () => {
     expect(slots).toEqual([]);
   });
 });
+
+describe("a stay of weeks", () => {
+  test("is busy on every day of it: the board, the conflicts and the suggested times", () => {
+    const { service, resource } = setup();
+    service.calendar.save({ name: "Klinik", hours: WEEK });
+    const cage = resource("Kafes 1", "object");
+    const stay = {
+      ownerType: "clinic.stay",
+      ownerId: "s-1",
+      startsAt: "2026-10-05T10:00",
+      endsAt: "2026-11-27T17:00",
+      resources: [{ resourceId: cage, quantity: 1 }],
+    };
+    service.plan.save(stay, { override: { reason: "Kafes gece de dolu" } });
+    expect(service.plan.board({ from: DAY, to: DAY }).items).toHaveLength(1);
+    const wanted = {
+      ownerType: "clinic.stay",
+      ownerId: "s-2",
+      startsAt: `${DAY}T10:00`,
+      endsAt: `${DAY}T11:00`,
+      resources: [{ resourceId: cage, quantity: 1 }],
+    };
+    expect(service.plan.check(wanted)).toHaveLength(1);
+    const search = (from: string, to: string) =>
+      service.slots.suggest({
+        steps: [{ minutes: 60, needs: [{ kind: "object" }] }],
+        from,
+        to,
+      });
+    expect(search(DAY, "2026-11-20")).toEqual([]);
+    expect(search("2026-11-30", "2026-11-30")).not.toEqual([]);
+  });
+});

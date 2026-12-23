@@ -73,7 +73,7 @@ describe("validation", () => {
       fields(
         validateAppointmentInput({
           ...stretch,
-          endsAt: "2026-11-24T10:00",
+          endsAt: "2027-11-24T10:00",
           subjectId: "v",
         })
       )

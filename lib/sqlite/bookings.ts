@@ -556,7 +556,8 @@ const createPlan = (
       const shown = new Set<string>(resources.map((resource) => resource.id));
       const items = ctx
         .all(
-          "SELECT * FROM scheduling_allocation WHERE starts_at < ? AND ends_at > ? ORDER BY starts_at, owner_id, resource_id",
+          "SELECT * FROM scheduling_allocation WHERE starts_at >= ? AND starts_at < ? AND ends_at > ? ORDER BY starts_at, owner_id, resource_id",
+          ctx.heldSince(stretch.startsAt),
           stretch.endsAt,
           stretch.startsAt
         )

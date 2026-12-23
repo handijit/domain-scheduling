@@ -198,8 +198,10 @@ const REFUSAL_CODES: Readonly<
 
 /** The longest stretch a query or a series covers, in days. */
 const MAX_RANGE_DAYS = 400;
-/** The longest appointment, session or plan entry, in minutes (7 days). */
+/** The longest session or step of a slot search, in minutes (7 days). */
 const MAX_DURATION_MIN = 10_080;
+/** The longest appointment or plan entry, in days: a stay lasts weeks, a wrong year is caught. */
+const MAX_STRETCH_DAYS = 366;
 /** The most occurrences one series writes in one call. */
 const MAX_SERIES_OCCURRENCES = 1_000;
 /** The longest preparation after a record on a resource, in minutes (a day). */
@@ -231,6 +233,7 @@ export {
   MAX_SERIES_OCCURRENCES,
   MAX_SLOT_DAYS,
   MAX_SLOTS,
+  MAX_STRETCH_DAYS,
   OVERRIDE_EVENT,
   REFUSAL_CODES,
   RESOURCE_KINDS,

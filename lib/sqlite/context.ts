@@ -61,6 +61,7 @@ import { occurrencesBetween } from "@handijitcom/recurrence";
 import { formatDateTr } from "@handijitcom/tr";
 import { HOLIDAY_COVERAGE, holidaysOn } from "@handijitcom/tr-codes";
 
+import { HOLDING_LENGTH_SQL } from "./schema";
 import { toAllocation, toCalendar, toResource } from "./rows";
 import { SCHEDULING_TABLES } from "./tables";
 
@@ -560,14 +561,25 @@ const createContext = (
         held.prepMin ?? null
       );
   };
+  /** No holding that began before this is still held at `startsAt`: the longest one is not so long. */
+  const heldSince = (startsAt: string): string => {
+    const [longest] = all(
+      `SELECT ${HOLDING_LENGTH_SQL} AS days FROM scheduling_allocation ORDER BY ${HOLDING_LENGTH_SQL} DESC LIMIT 1`
+    );
+    return addMinutes(
+      startsAt,
+      -Math.ceil(((longest?.days as number | undefined) ?? 0) * 1440) - 1
+    );
+  };
   const holdingsOf = (
     resourceId: string,
     stretch: Stretch,
     except: { type: string; id: string | null }
   ) =>
     all(
-      "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at < ? AND ends_at > ? AND NOT (owner_type = ? AND owner_id = ?) ORDER BY starts_at, owner_id",
+      "SELECT * FROM scheduling_allocation WHERE resource_id = ? AND starts_at >= ? AND starts_at < ? AND ends_at > ? AND NOT (owner_type = ? AND owner_id = ?) ORDER BY starts_at, owner_id",
       resourceId,
+      heldSince(stretch.startsAt),
       stretch.endsAt,
       stretch.startsAt,
       except.type,
@@ -802,6 +814,7 @@ const createContext = (
     settle,
     journalOverride,
     stretchOf,
+    heldSince,
     versionOf,
   };
 };

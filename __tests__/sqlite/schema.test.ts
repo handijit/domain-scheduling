@@ -34,8 +34,8 @@ describe("the tables", () => {
       from: 0,
       to: SCHEDULING_SCHEMA_VERSION,
     });
-    expect(migrateSchedulingSchema(db)).toEqual({ from: 2, to: 2 });
-    expect(schedulingSchemaVersion(db)).toBe(2);
+    expect(migrateSchedulingSchema(db)).toEqual({ from: 3, to: 3 });
+    expect(schedulingSchemaVersion(db)).toBe(3);
   });
 
   test("the declarations are the tables the migration makes, column for column", () => {
@@ -100,7 +100,7 @@ describe("the tables", () => {
       allocation: rows("scheduling_allocation"),
       appointment: rows("scheduling_appointment"),
     };
-    expect(migrateSchedulingSchema(db)).toEqual({ from: 1, to: 2 });
+    expect(migrateSchedulingSchema(db)).toEqual({ from: 1, to: 3 });
     const allocation = before.allocation.map((row) => ({
       ...row,
       prep_min: null,

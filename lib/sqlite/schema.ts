@@ -268,11 +268,24 @@ CREATE INDEX scheduling_plan_group_idx
 ALTER TABLE scheduling_allocation ADD COLUMN prep_min INTEGER;
 `;
 
+/**
+ * The third step: how long a holding lasts, in days, by an index. A read of some days starts as far
+ * back as the longest holding there is, not at the first year's.
+ */
+const HOLDING_LENGTH_SQL = "julianday(ends_at) - julianday(starts_at)";
+const LENGTH_INDEX_SQL = `
+CREATE INDEX scheduling_allocation_length_idx ON scheduling_allocation (${HOLDING_LENGTH_SQL});
+`;
+
 /** The version this package's service expects. */
-const SCHEDULING_SCHEMA_VERSION = 2;
+const SCHEDULING_SCHEMA_VERSION = 3;
 
 /** The steps, in order. */
-const STEPS: readonly string[] = [SCHEDULING_SCHEMA_SQL, GROUP_AND_PREP_SQL];
+const STEPS: readonly string[] = [
+  SCHEDULING_SCHEMA_SQL,
+  GROUP_AND_PREP_SQL,
+  LENGTH_INDEX_SQL,
+];
 
 /** Options of `migrateSchedulingSchema`. */
 type MigrateSchedulingOptions = {
@@ -315,6 +328,7 @@ const SCHEDULING_MODULE = Object.freeze({
 } as const);
 
 export {
+  HOLDING_LENGTH_SQL,
   SCHEDULING_MODULE,
   migrateSchedulingSchema,
   SCHEDULING_SCHEMA_SQL,

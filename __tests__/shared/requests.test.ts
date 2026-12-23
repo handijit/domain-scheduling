@@ -160,7 +160,7 @@ describe("the checks of the new inputs", () => {
       })
     ).toEqual({});
     expect(
-      keys(validateCandidateQuery({ ...base, endsAt: "2026-11-23T10:01" }))
+      keys(validateCandidateQuery({ ...base, endsAt: "2027-11-23T10:01" }))
     ).toEqual(["endsAt"]);
     expect(
       keys(

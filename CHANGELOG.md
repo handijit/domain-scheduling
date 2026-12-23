@@ -6,6 +6,19 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+### Changed
+
+- The board, the conflict check, the free and suggested times and the occupancy read the days asked, not
+  every holding since the first year: they start as far back as the longest holding lasts, which the
+  schema's third step indexes (`scheduling_allocation_length_idx`).
+
+### Fixed
+
+- An appointment and a plan entry last up to 366 days (`MAX_STRETCH_DAYS`): a stay of more than seven was
+  refused. Sessions and a slot search's steps keep seven (`MAX_DURATION_MIN`).
+
 ## [1.4.0] - 2026-12-22
 
 ### Added
