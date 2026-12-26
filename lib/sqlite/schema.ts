@@ -277,14 +277,33 @@ const LENGTH_INDEX_SQL = `
 CREATE INDEX scheduling_allocation_length_idx ON scheduling_allocation (${HOLDING_LENGTH_SQL});
 `;
 
+/**
+ * The fourth step: the hours a calendar kept until a change of them, each to the last day it was in
+ * force (`valid_to`). It starts empty: what the hours were before it is not known.
+ */
+const PAST_HOURS_SQL = `
+CREATE TABLE scheduling_calendar_hours (
+  ${COMMON_COLUMNS_SQL},
+  calendar_id TEXT NOT NULL REFERENCES scheduling_calendar (id),
+  valid_to TEXT NOT NULL CHECK (length(valid_to) = 10),
+  hours_key TEXT NOT NULL,
+  hours TEXT NOT NULL
+);
+CREATE UNIQUE INDEX scheduling_calendar_hours_key_idx
+  ON scheduling_calendar_hours (hours_key) WHERE deleted_at IS NULL;
+CREATE INDEX scheduling_calendar_hours_day_idx
+  ON scheduling_calendar_hours (calendar_id, valid_to) WHERE deleted_at IS NULL;
+`;
+
 /** The version this package's service expects. */
-const SCHEDULING_SCHEMA_VERSION = 3;
+const SCHEDULING_SCHEMA_VERSION = 4;
 
 /** The steps, in order. */
 const STEPS: readonly string[] = [
   SCHEDULING_SCHEMA_SQL,
   GROUP_AND_PREP_SQL,
   LENGTH_INDEX_SQL,
+  PAST_HOURS_SQL,
 ];
 
 /** Options of `migrateSchedulingSchema`. */

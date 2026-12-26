@@ -6,6 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-26
+
+### Added
+
+- `calendarHoursOnSql(calendar, day)`: the hours a calendar's week gave a day, for a report's source or
+  a host's query.
+- `scheduling_calendar_hours`, the schema's fourth step: the weekly hours a calendar kept until a
+  change, to their last day. It starts empty, so the days before the first change read the hours at hand.
+
+### Fixed
+
+- A change of a calendar's weekly hours no longer changes the days gone by: the calendar's days, the open
+  hours and the occupancy of a past day read the hours of that day. Changes on one day count as one.
+- Saving a calendar that does not exist is refused with the module's own sentence.
+
 ## [1.5.0] - 2026-12-23
 
 ### Changed

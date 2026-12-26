@@ -186,6 +186,10 @@ scope).
 - **A calendar's day.** An exception's hours set the day; without hours the day is worked as usual
   (`behavior: "work"`), open until 13:00 (`halfDay`), or closed. `calendar.place(date)` says where
   work that falls on a day goes: the day, the next open day (`shift`), or nowhere (`skip`).
+- **Past hours.** A change of a calendar's weekly hours holds from its day on; a day gone by keeps the
+  hours it had (`scheduling_calendar_hours`), in the service and in `calendarHoursOnSql(calendar, day)`,
+  the SQL of a report: `json_each(COALESCE(x.hours, ${calendarHoursOnSql("c", "day.date")}))` with the
+  day's exception `x` first.
 - **Series.** A series is a `@handijitcom/recurrence` calendar rule with a `time`, written up to its
   `until` (or the rule's end). Each occurrence's session carries `<series id>:<occurrence key>`,
   unique among live sessions, so saving the series again updates or removes only sessions that
@@ -205,7 +209,7 @@ scope).
 
 | Group      | Exports                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rules      | `calendarDay`, `availabilityOn`, `commonHours`, `uncovered`, `freeOn`, `minutesIn`, `peakUsage`, `saturated`, `earliestFit`, `suggestSlots`, `prepWithinGroup`, `cancelledOnTime`, `offerExpiry`                                                                                                                                                                                            |
+| Rules      | `calendarDay`, `calendarHoursOnSql`, `availabilityOn`, `commonHours`, `uncovered`, `freeOn`, `minutesIn`, `peakUsage`, `saturated`, `earliestFit`, `suggestSlots`, `prepWithinGroup`, `cancelledOnTime`, `offerExpiry`                                                                                                                                                                      |
 | Wall-clock | `isWallTime`, `addMinutes`, `minutesBetween`, `overlaps`, `daysOf`, `startOf`, `endOf`, `instantOfWall`, `wallOfInstant`                                                                                                                                                                                                                                                                    |
 | Sentences  | `conflictMessage`, `describeConflict`, `describeItem`, `describeStretch`, `SCHEDULING_TEXTS`, `mergeSchedulingTexts`, `fillText`                                                                                                                                                                                                                                                            |
 | Validation | `validateResourceInput`, `validateAvailabilityInput`, `validateCalendarInput`, `validateCalendarExceptionInput`, `validateAppointmentInput`, `validateSessionInput`, `validateSeriesInput`, `validatePlanInput`, `validatePlanGroupInput`, `validateSlotQuery`, `validateStatusRuleInput`, `validateAwayInput`, `validateCandidateQuery`, `validateRange`                                   |
@@ -218,7 +222,7 @@ scope).
 `createSchedulingService(ctx, { recurrence, holidays, resources, constraints, sessionKinds,
 writeGuard, onEvent, scope, statusFilter, seats, cancelWindowMin, offers, timeZone, texts })`,
 where `ctx` is `@handijitcom/data`'s context or an engine context `{ data, events }`
-(`@handijitcom/engine-kit`). `migrateSchedulingSchema(db)` (two steps, version 2),
+(`@handijitcom/engine-kit`). `migrateSchedulingSchema(db)` (four steps, version 4),
 `schedulingSchemaVersion(db)`, `SCHEDULING_TABLES`, `SCHEDULING_SCHEMA_SQL`,
 `SCHEDULING_SCHEMA_VERSION`.
 
@@ -314,6 +318,7 @@ Prefix `scheduling_` (data contract §2).
 | `scheduling_availability`       | main      | A resource's weekly hours (`weekday`) or a dated row (`date`, `available`)                                                                                        |
 | `scheduling_calendar`           | main      | A working calendar: weekly hours (JSON), holidays observed, eves; unique per branch (`branch_key`), or only its resources'                                        |
 | `scheduling_calendar_exception` | main      | A calendar's day with other hours, a half day and a behavior (unique `exception_key`)                                                                             |
+| `scheduling_calendar_hours`     | main      | The weekly hours a calendar kept until a change, to their last day (`valid_to`); unique `hours_key`                                                               |
 | `scheduling_appointment`        | main      | An appointment: wall-clock start and end, status, the customer's account (`account_id`), subject, link, resources (JSON)                                          |
 | `scheduling_series`             | main      | A recurring series: rule (JSON), last day, the session fields                                                                                                     |
 | `scheduling_session`            | main      | A session: wall-clock start and duration, seats, window, status, roll call closed; unique `occurrence_key`                                                        |
@@ -374,8 +379,8 @@ random calls of the pure functions and 600 random scenarios of 300 service steps
 
 | File                | Raw       | Gzip     | Brotli   | Gzip budget |
 | ------------------- | --------- | -------- | -------- | ----------- |
-| `build/index.mjs`   | 65.02 kB  | 18.80 kB | 16.26 kB | 20.50 kB    |
-| `build/sqlite.mjs`  | 138.40 kB | 29.30 kB | 24.67 kB | 31.50 kB    |
+| `build/index.mjs`   | 66.48 kB  | 19.48 kB | 16.82 kB | 20.50 kB    |
+| `build/sqlite.mjs`  | 146.03 kB | 31.34 kB | 26.30 kB | 31.50 kB    |
 | `build/testing.mjs` | 0.98 kB   | 0.52 kB  | 0.44 kB  | 0.80 kB     |
 
 | Entry       | ESM                 | CommonJS            | Types                                       |

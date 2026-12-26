@@ -54,6 +54,7 @@ import type {
   StatusRule,
   Stretch,
   TimeRange,
+  WeekHours,
   WorkingCalendar,
   WriteOptions,
 } from "@handijitcom/domain-scheduling";
@@ -345,6 +346,7 @@ const createContext = (
   const stores: SchedulingStores = {
     calendar: store("calendar"),
     calendarException: store("calendarException"),
+    calendarHours: store("calendarHours"),
     resource: store("resource"),
     availability: store("availability"),
     series: store("series"),
@@ -375,6 +377,9 @@ const createContext = (
     options.timeZone ?? readCompany(data)?.time_zone ?? DEFAULT_ZONE;
   /** Now, in milliseconds, on the file's clock (never going back). */
   const nowMs = (): number => Date.parse(data.now());
+  /** The day of an instant on the company's clock. */
+  const dayAt = (ms: number): string =>
+    wallOfInstant(ms, timeZone()).slice(0, 10);
 
   const guard = (event: GuardEvent): void => {
     const reason = options.writeGuard?.(event);
@@ -464,6 +469,20 @@ const createContext = (
       });
     return [...holidays.holidaysOn(date)];
   };
+  /** The calendar with the hours it kept on a day: a past day's are not today's. */
+  const calendarOn = (
+    calendar: WorkingCalendar,
+    date: string
+  ): WorkingCalendar => {
+    const past = get<{ hours: string }>(
+      "SELECT hours FROM scheduling_calendar_hours WHERE calendar_id = ? AND valid_to >= ? AND deleted_at IS NULL ORDER BY valid_to LIMIT 1",
+      calendar.id,
+      date
+    );
+    return past === undefined
+      ? calendar
+      : { ...calendar, hours: JSON.parse(past.hours) as WeekHours };
+  };
   /** A day of a calendar (or of none: open all day). */
   const dayOf = (
     calendar: WorkingCalendar | null,
@@ -484,7 +503,7 @@ const createContext = (
           );
     return calendarDay({
       date,
-      calendar,
+      calendar: calendar === null ? null : calendarOn(calendar, date),
       exception:
         exception === undefined
           ? null
@@ -791,6 +810,7 @@ const createContext = (
     newId: () => newId(),
     timeZone,
     nowMs,
+    dayAt,
     nowWall: (): string => wallOfInstant(nowMs(), timeZone()),
     instantOf: (wall: string): number => instantOfWall(wall, timeZone()),
     guard,

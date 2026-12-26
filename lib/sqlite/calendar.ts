@@ -63,6 +63,28 @@ const createCalendar = (ctx: Context): SchedulingApi["calendar"] => {
   const exceptionRow = (id: string): CalendarException =>
     toException(ctx.found(ctx.stores.calendarException.get(id), "exception"));
 
+  /**
+   * Keeps the hours a change replaces, to the day before it: the days gone by stay as they were.
+   * Of several changes on one day the first is kept, and none on the day the calendar was made.
+   */
+  const keepHours = (before: WorkingCalendar): void => {
+    const today = ctx.dayAt(ctx.nowMs());
+    const last = addMinutes(`${today}T00:00`, -1440).slice(0, 10);
+    const kept = ctx.get(
+      "SELECT 1 AS found FROM scheduling_calendar_hours WHERE calendar_id = ? AND valid_to >= ? AND deleted_at IS NULL",
+      before.id,
+      last
+    );
+    if (kept !== undefined || ctx.dayAt(Date.parse(before.createdAt)) >= today)
+      return;
+    ctx.stores.calendarHours.insert({
+      calendar_id: before.id,
+      valid_to: last,
+      hours_key: `${before.id}|${last}`,
+      hours: before.hours,
+    });
+  };
+
   return {
     save: (input: CalendarInput): WorkingCalendar => {
       ctx.invalid(validateCalendarInput(input, ctx.texts.fields));
@@ -84,15 +106,19 @@ const createCalendar = (ctx: Context): SchedulingApi["calendar"] => {
         );
         if (taken !== undefined && taken.id !== input.id)
           ctx.fail("calendarExists");
-        return toCalendar(
-          input.id === undefined
-            ? ctx.stores.calendar.insert({ id, ...values })
-            : ctx.stores.calendar.update(
-                input.id,
-                ctx.versionOf(input.version),
-                values
-              )
+        if (input.id === undefined)
+          return toCalendar(ctx.stores.calendar.insert({ id, ...values }));
+        const before = get(input.id);
+        const saved = toCalendar(
+          ctx.stores.calendar.update(
+            input.id,
+            ctx.versionOf(input.version),
+            values
+          )
         );
+        if (JSON.stringify(before.hours) !== JSON.stringify(saved.hours))
+          keepHours(before);
+        return saved;
       });
     },
     get,

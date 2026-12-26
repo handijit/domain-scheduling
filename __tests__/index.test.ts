@@ -42,6 +42,7 @@ const PURE_EXPORTS = [
   "addMinutes",
   "availabilityOn",
   "calendarDay",
+  "calendarHoursOnSql",
   "cancelledOnTime",
   "commonHours",
   "conflictMessage",

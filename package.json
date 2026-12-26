@@ -1,6 +1,6 @@
 {
   "name": "@handijitcom/domain-scheduling",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Resource planning for Han Dijit desktop programs on @handijitcom/data: resources, working calendars with public holidays, availability and leaves, wall-clock appointments, sessions and plan entries checked for conflicts on every resource, recurring series, the first free resource, candidates, roll call and a waiting list; SQLite tables and service.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",

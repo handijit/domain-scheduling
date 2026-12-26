@@ -97,6 +97,20 @@ const calendarException = defineTable({
     "A day a working calendar keeps other hours, closes or opens on a holiday: a half day, and whether work on it moves on, is left out or is done.",
 });
 
+const calendarHours = defineTable({
+  name: "scheduling_calendar_hours",
+  prefix: PREFIX,
+  class: "main",
+  columns: {
+    calendar_id: { type: "id", references: "scheduling_calendar" },
+    valid_to: { type: "date" },
+    hours_key: { type: "text", businessKey: true },
+    hours: { type: "json" },
+  },
+  description:
+    "The weekly hours a working calendar kept until they were changed, to their last day: a past day is read by the hours of that day.",
+});
+
 const appointment = defineTable({
   name: "scheduling_appointment",
   prefix: PREFIX,
@@ -271,6 +285,7 @@ const allocation = defineTable({
 const SCHEDULING_TABLES = Object.freeze({
   calendar,
   calendarException,
+  calendarHours,
   resource,
   availability,
   series,

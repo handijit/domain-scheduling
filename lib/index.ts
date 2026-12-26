@@ -48,6 +48,7 @@ import addMinutes from "./modules/add-minutes";
 import availabilityOn from "./modules/availability-on";
 import type { AvailabilityRule } from "./modules/availability-on";
 import calendarDay from "./modules/calendar-day";
+import calendarHoursOnSql from "./modules/calendar-hours-on-sql";
 import type { CalendarDayInput } from "./modules/calendar-day";
 import cancelledOnTime from "./modules/cancelled-on-time";
 import commonHours from "./modules/common-hours";
@@ -217,6 +218,7 @@ export {
   ATTENDANCE_STATUSES,
   availabilityOn,
   calendarDay,
+  calendarHoursOnSql,
   cancelledOnTime,
   commonHours,
   CONFLICT_KINDS,

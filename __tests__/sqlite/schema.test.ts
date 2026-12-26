@@ -34,8 +34,8 @@ describe("the tables", () => {
       from: 0,
       to: SCHEDULING_SCHEMA_VERSION,
     });
-    expect(migrateSchedulingSchema(db)).toEqual({ from: 3, to: 3 });
-    expect(schedulingSchemaVersion(db)).toBe(3);
+    expect(migrateSchedulingSchema(db)).toEqual({ from: 4, to: 4 });
+    expect(schedulingSchemaVersion(db)).toBe(4);
   });
 
   test("the declarations are the tables the migration makes, column for column", () => {
@@ -100,7 +100,7 @@ describe("the tables", () => {
       allocation: rows("scheduling_allocation"),
       appointment: rows("scheduling_appointment"),
     };
-    expect(migrateSchedulingSchema(db)).toEqual({ from: 1, to: 3 });
+    expect(migrateSchedulingSchema(db)).toEqual({ from: 1, to: 4 });
     const allocation = before.allocation.map((row) => ({
       ...row,
       prep_min: null,
@@ -121,5 +121,43 @@ describe("the tables", () => {
       service.plan.save({ ...entry, id: entry.id, title: "34 ABC 124" }).version
     ).toBe(3);
     expect(service.appointments.get(id(5)).resources).toEqual([]);
+  });
+
+  test("a file of version 3 opens with no past hours made up: its days read the hours at hand", () => {
+    const db = new DatabaseSync(":memory:");
+    migrateDataTables(db);
+    migrateModule(db, {
+      name: "scheduling",
+      steps: SCHEDULING_MODULE.steps.slice(0, 3),
+    });
+    const id = "0193a3c4-7e21-7a3b-9c4d-000000000001";
+    const at = "'2026-11-01T08:00:00.000Z'";
+    db.exec(`INSERT INTO scheduling_calendar (id, version, created_at, updated_at, name, branch_key, observe_holidays, hours)
+      VALUES ('${id}', 1, ${at}, ${at}, 'Salon', '', 0, '{"1":[{"start":"09:00","end":"18:00"}]}')`);
+    expect(migrateSchedulingSchema(db)).toEqual({ from: 3, to: 4 });
+    const past = () =>
+      db
+        .prepare("SELECT valid_to FROM scheduling_calendar_hours")
+        .all()
+        .map((row) => row["valid_to"]);
+    expect(past()).toEqual([]);
+
+    const service = createSchedulingService(
+      createDataContext(db, {
+        now: () => Date.parse("2026-12-01T09:00:00.000Z"),
+      })
+    );
+    const monday = (date: string) =>
+      service.calendar.days({ from: date, to: date })[0]?.hours;
+    expect(monday("2026-11-16")).toEqual([{ start: "09:00", end: "18:00" }]);
+    const calendar = service.calendar.get(id);
+    expect(calendar.version).toBe(1);
+    service.calendar.save({
+      ...calendar,
+      hours: { "1": [{ start: "10:00", end: "20:00" }] },
+    });
+    expect(past()).toEqual(["2026-11-30"]);
+    expect(monday("2026-11-16")).toEqual([{ start: "09:00", end: "18:00" }]);
+    expect(monday("2026-12-07")).toEqual([{ start: "10:00", end: "20:00" }]);
   });
 });
