@@ -25,6 +25,7 @@ import type {
   StatusRule,
   StatusRuleId,
   StatusRuleInput,
+  UnmarkInput,
 } from "@handijitcom/domain-scheduling";
 
 import { whereOf } from "./bookings";
@@ -32,6 +33,8 @@ import type { Context } from "./context";
 import { toAttendance, toSession } from "./rows";
 import { sessionHoldings } from "./sessions";
 
+/** The statuses a roll call gives. */
+const MARKS: readonly AttendanceStatus[] = MARK_STATUSES;
 const SEATS: readonly AttendanceStatus[] = SEAT_STATUSES;
 /** The statuses a participant cancels from: a seat, an offer, a place on the waiting list. */
 const CANCELLABLE: readonly AttendanceStatus[] = [
@@ -264,6 +267,70 @@ const createAttendance = (
           );
           marked(row, previous?.status ?? null);
           return row;
+        })
+      );
+    },
+
+    unmark: (
+      sessionId: string,
+      contactId: string,
+      { version, previous }: UnmarkInput
+    ): Attendance | null => {
+      checkContact(contactId);
+      if (previous !== null && !ATTENDANCE_STATUSES.includes(previous.status))
+        ctx.invalid({ status: ctx.texts.fields.invalid });
+      return ctx.tx(() =>
+        withParts((changed) => {
+          const target = open(sessionId);
+          const row = {
+            ...ctx.found(rowOf(target.id, contactId), "attendance"),
+            // The mark's own version: a row changed since is refused.
+            version: ctx.versionOf(version),
+          };
+          if (
+            target.attendanceClosedAt !== null &&
+            !MARKS.includes(previous?.status as AttendanceStatus)
+          )
+            ctx.fail("attendanceClosed", {}, {}, { status: target.status });
+          if (previous !== null) {
+            const back = put(
+              changed,
+              target,
+              contactId,
+              row,
+              {
+                status: previous.status,
+                source: previous.source,
+                makeup: previous.makeup,
+                note: previous.note,
+                marked_at: previous.markedAt,
+                waitlist_no: previous.waitlistNo,
+                offered_at: previous.offeredAt,
+                offer_expires_at: previous.offerExpiresAt,
+              },
+              "update"
+            );
+            marked(back, row.status);
+            return back;
+          }
+          ctx.guard({
+            record: "attendance",
+            op: "delete",
+            value: row,
+            previous: row,
+            session: target,
+          });
+          ctx.stores.attendance.remove(row.id, row.version);
+          changed.add(target.id);
+          ctx.emit({
+            type: SCHEDULING_EVENTS.attendanceUnmarked,
+            sessionId: target.id,
+            contactId,
+            attendanceId: row.id,
+            previousStatus: row.status,
+            previousRule: ruleOf(row.status),
+          });
+          return null;
         })
       );
     },

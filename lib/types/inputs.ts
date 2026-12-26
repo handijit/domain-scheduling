@@ -368,6 +368,25 @@ type MarkOptions = {
   note?: string | null;
   makeup?: boolean;
 };
+/** What a participant was before a mark: the row `attendance.list` gave then. */
+type MarkBefore = Pick<
+  Attendance,
+  | "makeup"
+  | "markedAt"
+  | "note"
+  | "offerExpiresAt"
+  | "offeredAt"
+  | "source"
+  | "status"
+  | "waitlistNo"
+>;
+/** Which mark `attendance.unmark` takes back, and to what. */
+type UnmarkInput = {
+  /** The `version` the mark gave the row: one changed since is refused (`VERSION_CONFLICT`). */
+  version: number;
+  /** Null: the participant had no row before the mark. */
+  previous: MarkBefore | null;
+};
 /**
  * A resource a step needs: any one that fits every filter given (at least one of `resourceIds`,
  * `kind` and `skills`). Two assistants are two needs.
@@ -527,6 +546,7 @@ export type {
   FreeTime,
   HolidayLoad,
   HolidayLoadInput,
+  MarkBefore,
   MarkOptions,
   Occupancy,
   OfferSweep,
@@ -551,5 +571,6 @@ export type {
   SlotStep,
   SlotSuggestion,
   StatusRuleInput,
+  UnmarkInput,
   WriteOptions,
 };

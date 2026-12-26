@@ -7,7 +7,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 // pure entry alone is about 19 kB, the service about 29 kB) or a peer copied into the build.
 const BUDGETS = {
   "build/index.mjs": 20_500,
-  "build/sqlite.mjs": 31_500,
+  "build/sqlite.mjs": 32_000,
   "build/testing.mjs": 800,
 };
 const ENTRIES = ["index", "sqlite", "testing"];

@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-26
+
+### Added
+
+- `attendance.unmark(sessionId, contactId, { version, previous })`: takes one mark back. The participant is
+  as before it (a seat, another mark), or their row goes when the mark added it
+  (`scheduling.attendance.unmarked`). A row changed since the mark is refused (`VERSION_CONFLICT`), and a
+  closed roll call keeps a mark for everyone.
+
 ## [1.6.0] - 2026-12-26
 
 ### Added

@@ -46,6 +46,7 @@ import type {
   SlotQuery,
   SlotSuggestion,
   StatusRuleInput,
+  UnmarkInput,
   WriteOptions,
 } from "./inputs";
 import type {
@@ -233,6 +234,15 @@ type SchedulingApi = {
       source: AttendanceSource,
       options?: MarkOptions
     ) => Attendance;
+    /**
+     * Takes one mark back: the participant is as before it, the row gone when the mark added it.
+     * A row changed since the mark is refused, and so is leaving a closed roll call unmarked.
+     */
+    unmark: (
+      sessionId: SessionId | string,
+      contactId: string,
+      input: UnmarkInput
+    ) => Attendance | null;
     /** Closes the roll call: the session is held; the event carries every mark and its rule. */
     close: (sessionId: SessionId | string) => CloseResult;
     list: (sessionId: SessionId | string) => Attendance[];
@@ -331,6 +341,7 @@ type SchedulingMethod =
   | "plan.saveGroup"
   | "slots.suggest"
   | "attendance.mark"
+  | "attendance.unmark"
   | "attendance.close"
   | "attendance.list"
   | "attendance.history"

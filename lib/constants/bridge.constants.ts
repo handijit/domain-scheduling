@@ -63,6 +63,7 @@ const SCHEDULING_API_METHODS: readonly SchedulingMethod[] = [
   "plan.saveGroup",
   "plan.remove",
   "attendance.mark",
+  "attendance.unmark",
   "attendance.close",
   "attendance.enroll",
   "attendance.cancel",

@@ -81,6 +81,15 @@ type SchedulingEvent =
       previousRule: StatusRule | null;
     }
   | {
+      /** A mark taken back from one who had no row before it; any other raises `marked`. */
+      type: "scheduling.attendance.unmarked";
+      sessionId: string;
+      contactId: string;
+      attendanceId: string;
+      previousStatus: AttendanceStatus;
+      previousRule: StatusRule;
+    }
+  | {
       type: "scheduling.attendance.closed";
       sessionId: string;
       attendance: {

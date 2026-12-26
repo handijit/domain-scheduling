@@ -150,6 +150,7 @@ import type {
   FreeTime,
   HolidayLoad,
   HolidayLoadInput,
+  MarkBefore,
   MarkOptions,
   Occupancy,
   OfferSweep,
@@ -174,6 +175,7 @@ import type {
   SlotStep,
   SlotSuggestion,
   StatusRuleInput,
+  UnmarkInput,
   WriteOptions,
 } from "./types/inputs";
 import type {
@@ -341,6 +343,7 @@ export type {
   HolidayInfo,
   HolidayLoad,
   HolidayLoadInput,
+  MarkBefore,
   MarkOptions,
   MarkStatus,
   Occupancy,
@@ -396,6 +399,7 @@ export type {
   StatusRule,
   StatusRuleId,
   StatusRuleInput,
+  UnmarkInput,
   Stretch,
   TimeRange,
   WeekHours,

@@ -1,10 +1,23 @@
 import { describe, expect, test } from "vitest";
 
+import { DataError } from "@handijitcom/data";
+
 import type { SchedulingEvent } from "../../lib/sqlite";
 import { NOW, refusal, setup } from "../support/scheduling";
 
 // Roll call, status rules, the waiting list, the cancellation window and make-up seats (engine
 // rules 6, 8, 9; the course brief's V03, V09 and scenarios 5, 6).
+
+/** The code a stale write throws: data's `VERSION_CONFLICT`. */
+const staleCode = (work: () => unknown): string => {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof DataError) return error.code;
+    throw error;
+  }
+  return "none";
+};
 
 const classroom = (options: Parameters<typeof setup>[0] = {}) => {
   const s = setup(options);
@@ -28,6 +41,124 @@ const afterNow = (instant: string | null | undefined, now: string): number =>
   Math.floor((Date.parse(instant as string) - Date.parse(now)) / 60_000);
 
 describe("attendance", () => {
+  test("a mark is taken back to what was before it, only while nobody changed it", () => {
+    const { data, events, service, session } = classroom({
+      writeGuard: ({ op, session: target }) =>
+        op === "delete" && target?.title === "Kapalı" ? "Dönem kapalı." : null,
+    });
+    const lesson = session("2026-11-13T10:00");
+    const { attendance } = service;
+    const only = () => attendance.list(lesson.id)[0];
+    const version = () => service.sessions.get(lesson.id).version;
+    // Nothing before it: the row goes, the session's copy is stale, and a new mark starts anew.
+    const mark = attendance.mark(lesson.id, "ali", "present", "manual");
+    const marked = version();
+    expect(
+      attendance.unmark(lesson.id, "ali", {
+        version: mark.version,
+        previous: null,
+      })
+    ).toBeNull();
+    expect(only()).toBeUndefined();
+    expect(version()).toBeGreaterThan(marked);
+    expect(events.at(-1)).toMatchObject({
+      type: "scheduling.attendance.unmarked",
+      contactId: "ali",
+      attendanceId: mark.id,
+      previousStatus: "present",
+      previousRule: { deducts: true },
+    });
+    expect(
+      data.db
+        .prepare("SELECT COUNT(*) AS n FROM data_journal WHERE row_id = ?")
+        .get(mark.id)
+    ).toEqual({ n: 2 });
+    // A seat, then another mark, each as it was.
+    const seat = attendance.enroll(lesson.id, "ali", { note: "Ön sıra" });
+    const late = attendance.mark(lesson.id, "ali", "late", "card", {
+      note: "Servis",
+    });
+    const sick = attendance.mark(lesson.id, "ali", "sick", "manual");
+    expect(
+      attendance.unmark(lesson.id, "ali", {
+        version: sick.version,
+        previous: late,
+      })
+    ).toMatchObject({
+      status: "late",
+      source: "card",
+      markedAt: late.markedAt,
+    });
+    expect(marks(events).at(-1)).toMatchObject({
+      status: "late",
+      previousStatus: "sick",
+    });
+    attendance.unmark(lesson.id, "ali", {
+      version: only()?.version as number,
+      previous: seat,
+    });
+    expect(only()).toMatchObject({
+      status: "enrolled",
+      markedAt: null,
+      note: "Ön sıra",
+    });
+    // The teacher's word since the mark stands, whatever was before.
+    const came = attendance.mark(lesson.id, "ali", "present", "manual");
+    attendance.mark(lesson.id, "ali", "absent", "manual");
+    for (const previous of [null, seat])
+      expect(
+        staleCode(() =>
+          attendance.unmark(lesson.id, "ali", {
+            version: came.version,
+            previous,
+          })
+        )
+      ).toBe("VERSION_CONFLICT");
+    expect(only()?.status).toBe("absent");
+    // A closed roll call keeps a mark for everyone, but takes a correction back.
+    service.attendance.close(lesson.id);
+    const fixed = attendance.mark(lesson.id, "ali", "excused", "manual");
+    for (const previous of [null, seat])
+      expect(
+        refusal(() =>
+          attendance.unmark(lesson.id, "ali", {
+            version: fixed.version,
+            previous,
+          })
+        ).message
+      ).toBe("Bu seansın yoklaması zaten kapatıldı.");
+    attendance.unmark(lesson.id, "ali", {
+      version: fixed.version,
+      previous: { ...came, status: "absent" },
+    });
+    expect(only()?.status).toBe("absent");
+    // Refusals: nobody there, no such status, a locked period.
+    expect(
+      refusal(() =>
+        attendance.unmark(lesson.id, "veli", { version: 1, previous: null })
+      ).code
+    ).toBe("NOT_FOUND");
+    expect(
+      refusal(() =>
+        attendance.unmark(lesson.id, "ali", {
+          version: 1,
+          previous: { ...came, status: "x" as never },
+        })
+      ).code
+    ).toBe("INVALID");
+    const locked = session("2026-11-14T10:00", { title: "Kapalı" });
+    const kept = attendance.mark(locked.id, "ali", "present", "manual");
+    expect(
+      refusal(() =>
+        attendance.unmark(locked.id, "ali", {
+          version: kept.version,
+          previous: null,
+        })
+      ).message
+    ).toBe("Dönem kapalı.");
+    expect(attendance.list(locked.id)).toHaveLength(1);
+  });
+
   test("marks raise one event per change, with the status rule; a correction carries the one before", () => {
     const { service, session, events } = classroom();
     const lesson = session("2026-11-13T10:00");

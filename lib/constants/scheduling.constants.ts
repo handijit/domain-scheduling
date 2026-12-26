@@ -113,6 +113,7 @@ const SCHEDULING_RECORD_TYPES = Object.freeze({
 /** The event types the service raises inside its writes (`onEvent`, engine-kit's bus). */
 const SCHEDULING_EVENTS = Object.freeze({
   attendanceMarked: "scheduling.attendance.marked",
+  attendanceUnmarked: "scheduling.attendance.unmarked",
   attendanceClosed: "scheduling.attendance.closed",
   attendanceOffered: "scheduling.attendance.offered",
   sessionCancelled: "scheduling.session.cancelled",
