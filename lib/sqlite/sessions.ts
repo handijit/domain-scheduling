@@ -109,6 +109,14 @@ const createSessions = (ctx: Context): SchedulingApi["sessions"] => {
       id
     ) !== undefined;
 
+  const contactsOf = (id: string): string[] =>
+    ctx
+      .all<{ contact_id: string }>(
+        "SELECT contact_id FROM scheduling_attendance WHERE session_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
+        id
+      )
+      .map((each) => each.contact_id);
+
   const conflictsOf = (
     input: SessionInput,
     id: string | null,
@@ -359,22 +367,56 @@ const createSessions = (ctx: Context): SchedulingApi["sessions"] => {
           },
           previous.version
         );
-        const contactIds = ctx
-          .all<{ contact_id: string }>(
-            "SELECT contact_id FROM scheduling_attendance WHERE session_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
-            id
-          )
-          .map((each) => each.contact_id);
         if (session.seriesId !== null) ctx.touch("series", session.seriesId);
         ctx.emit({
           type: SCHEDULING_EVENTS.sessionCancelled,
           sessionId: id,
           reason: reason.trim(),
-          contactIds,
+          contactIds: contactsOf(id),
         });
         return session;
       });
     },
+
+    reopen: (id: string, version: number, options?: WriteOptions): Session =>
+      ctx.tx(() => {
+        const previous = get(id);
+        if (previous.status !== "cancelled")
+          ctx.fail("notCancelled", {}, {}, { status: previous.status });
+        const conflicts = conflictsOf(
+          previous,
+          id,
+          ctx.holdResources(previous.resources)
+        );
+        const reason = ctx.settle(conflicts, options);
+        ctx.guard({
+          record: "session",
+          op: "reopen",
+          value: previous,
+          previous,
+          session: previous,
+        });
+        const session = write(
+          previous,
+          id,
+          {
+            // A closed roll call stands: the session is as it was before the cancellation.
+            status: previous.attendanceClosedAt === null ? "planned" : "done",
+            cancel_reason: null,
+            cancelled_at: null,
+            override_reason: reason,
+          },
+          ctx.versionOf(version)
+        );
+        if (session.seriesId !== null) ctx.touch("series", session.seriesId);
+        ctx.journalOverride("scheduling_session", id, conflicts, reason);
+        ctx.emit({
+          type: SCHEDULING_EVENTS.sessionReopened,
+          sessionId: id,
+          contactIds: contactsOf(id),
+        });
+        return session;
+      }),
 
     remove: (id: string, version: number): Session =>
       ctx.tx(() => {

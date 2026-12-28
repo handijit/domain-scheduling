@@ -118,8 +118,10 @@ const SCHEDULING_EVENTS = Object.freeze({
   attendanceReopened: "scheduling.attendance.reopened",
   attendanceOffered: "scheduling.attendance.offered",
   sessionCancelled: "scheduling.session.cancelled",
+  sessionReopened: "scheduling.session.reopened",
   appointmentSaved: "scheduling.appointment.saved",
   appointmentCancelled: "scheduling.appointment.cancelled",
+  appointmentReopened: "scheduling.appointment.reopened",
   appointmentRemoved: "scheduling.appointment.removed",
 } as const);
 
@@ -190,6 +192,7 @@ const REFUSAL_CODES: Readonly<
   outsideHolidayCalendar: "INVALID",
   calendarExists: "INVALID",
   notCancellable: "WRONG_STATUS",
+  notCancelled: "WRONG_STATUS",
   sessionCancelled: "WRONG_STATUS",
   attendanceClosed: "WRONG_STATUS",
   attendanceNotClosed: "WRONG_STATUS",

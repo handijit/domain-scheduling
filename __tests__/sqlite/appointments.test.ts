@@ -283,6 +283,55 @@ describe("appointments", () => {
     expect(events.at(-1)).toMatchObject({ reason: "" });
   });
 
+  test("a cancellation is taken back, unless its hours were given away", () => {
+    const { service, lift, events } = garage();
+    const input = {
+      // A day already past is taken back too.
+      startsAt: "2026-11-10T09:00",
+      endsAt: "2026-11-10T10:00",
+      resources: [{ resourceId: lift }],
+    };
+    const booked = service.appointments.save(input);
+    expect(
+      refusal(() => service.appointments.reopen(booked.id, booked.version))
+    ).toMatchObject({
+      code: "WRONG_STATUS",
+      message: "Bu kayıt iptal edilmiş değil; geri açılacak bir şey yok.",
+    });
+    const cancelled = service.appointments.cancel(booked.id, "Yanlışlıkla");
+    expect(refusal(() => service.appointments.reopen(booked.id, 0)).code).toBe(
+      "INVALID"
+    );
+    expect(() =>
+      service.appointments.reopen(booked.id, booked.version)
+    ).toThrow();
+    const reopened = service.appointments.reopen(booked.id, cancelled.version);
+    expect(reopened).toMatchObject({
+      status: "booked",
+      cancelReason: null,
+      cancelledAt: null,
+      startsAt: input.startsAt,
+    });
+    expect(events.at(-1)).toEqual({
+      type: "scheduling.appointment.reopened",
+      appointmentId: booked.id,
+    });
+    // Its hours are held again.
+    expect(service.appointments.check(input)).toHaveLength(1);
+
+    const again = service.appointments.cancel(booked.id);
+    service.appointments.save(input);
+    expect(
+      refusal(() => service.appointments.reopen(booked.id, again.version)).code
+    ).toBe("CONFLICT");
+    expect(service.appointments.get(booked.id).status).toBe("cancelled");
+    expect(
+      service.appointments.reopen(booked.id, again.version, {
+        override: { reason: "İkisi de gelecek" },
+      })
+    ).toMatchObject({ status: "booked", overrideReason: "İkisi de gelecek" });
+  });
+
   test("one entered by mistake is deleted and its hours are free", () => {
     const { service, lift, events } = garage();
     const input = {

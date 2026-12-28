@@ -180,6 +180,15 @@ type SchedulingApi = {
     ) => Appointment;
     /** Cancels it, with why when the user says it; it stays in the lists. */
     cancel: (id: AppointmentId | string, reason?: string) => Appointment;
+    /**
+     * Takes a cancellation back, on a past day too: booked again, its hours and resources held.
+     * Hours given away meanwhile are refused as `save` refuses them (`override` lets it through).
+     */
+    reopen: (
+      id: AppointmentId | string,
+      version: number,
+      options?: WriteOptions
+    ) => Appointment;
     /** Deletes one entered by mistake, whatever its status; its hours are free again. */
     remove: (id: AppointmentId | string, version: number) => Appointment;
     /** The conflicts it would meet, without writing. */
@@ -190,6 +199,15 @@ type SchedulingApi = {
     get: (id: SessionId | string) => Session;
     list: (query?: SessionQuery) => Session[];
     cancel: (id: SessionId | string, reason: string) => Session;
+    /**
+     * Takes a cancellation back, on a past day too: planned again (done, had its roll call been
+     * closed), its participants as they were. Conflicts are refused as `save` refuses them.
+     */
+    reopen: (
+      id: SessionId | string,
+      version: number,
+      options?: WriteOptions
+    ) => Session;
     remove: (id: SessionId | string, version: number) => Session;
     check: (input: SessionInput) => Conflict[];
     previewSeries: (
@@ -332,12 +350,14 @@ type SchedulingMethod =
   | "appointments.setStatus"
   | "appointments.link"
   | "appointments.cancel"
+  | "appointments.reopen"
   | "appointments.remove"
   | "appointments.check"
   | "sessions.save"
   | "sessions.get"
   | "sessions.list"
   | "sessions.cancel"
+  | "sessions.reopen"
   | "sessions.remove"
   | "sessions.check"
   | "sessions.previewSeries"

@@ -113,6 +113,11 @@ type SchedulingEvent =
       reason: string;
       contactIds: string[];
     }
+  | {
+      type: "scheduling.session.reopened";
+      sessionId: string;
+      contactIds: string[];
+    }
   | { type: "scheduling.appointment.saved"; appointmentId: string }
   | {
       type: "scheduling.appointment.cancelled";
@@ -120,6 +125,7 @@ type SchedulingEvent =
       /** Why, or "" when nobody said. */
       reason: string;
     }
+  | { type: "scheduling.appointment.reopened"; appointmentId: string }
   | { type: "scheduling.appointment.removed"; appointmentId: string };
 
 /** What a write guard is asked about: a record about to be written, before and after. */

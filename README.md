@@ -306,8 +306,10 @@ bridge, as a screen calls it.
 | `scheduling.attendance.reopened`   | A closed roll call was opened again                     | session                                                                |
 | `scheduling.attendance.offered`    | A freed seat was offered to the first one waiting       | session, contact, when the offer runs out                              |
 | `scheduling.session.cancelled`     | A session was cancelled                                 | the reason and its participants                                        |
+| `scheduling.session.reopened`      | A session's cancellation was taken back                 | its participants                                                       |
 | `scheduling.appointment.saved`     | An appointment was written                              | its id                                                                 |
 | `scheduling.appointment.cancelled` | An appointment was cancelled                            | its id and the reason ("" for none)                                    |
+| `scheduling.appointment.reopened`  | An appointment's cancellation was taken back            | its id                                                                 |
 | `scheduling.appointment.removed`   | An appointment was deleted                              | its id                                                                 |
 
 Events are raised inside the write's transaction (`onEvent`, or the engine context's bus).

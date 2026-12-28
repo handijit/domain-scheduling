@@ -294,6 +294,46 @@ const createAppointments = (ctx: Context): SchedulingApi["appointments"] => {
       });
     },
 
+    reopen: (
+      id: string,
+      version: number,
+      options?: WriteOptions
+    ): Appointment =>
+      ctx.tx(() => {
+        const previous = get(id);
+        if (previous.status !== "cancelled")
+          ctx.fail("notCancelled", {}, {}, { status: previous.status });
+        // Its hours were free since: they are checked like a new booking's.
+        const conflicts = conflictsOf(
+          previous,
+          id,
+          ctx.holdResources(previous.resources)
+        );
+        const reason = ctx.settle(conflicts, options);
+        const next = toAppointment(
+          ctx.stores.appointment.update(id, ctx.versionOf(version), {
+            status: "booked",
+            cancel_reason: null,
+            cancelled_at: null,
+            override_reason: reason,
+          })
+        );
+        ctx.guard({
+          record: "appointment",
+          op: "reopen",
+          value: next,
+          previous,
+          session: null,
+        });
+        hold(next);
+        ctx.journalOverride("scheduling_appointment", id, conflicts, reason);
+        ctx.emit({
+          type: SCHEDULING_EVENTS.appointmentReopened,
+          appointmentId: id,
+        });
+        return next;
+      }),
+
     remove: (id: string, version: number): Appointment =>
       ctx.tx(() => {
         const previous = get(id);

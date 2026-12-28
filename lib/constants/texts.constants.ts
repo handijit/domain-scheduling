@@ -16,6 +16,7 @@ const SCHEDULING_TEXTS = {
       "{date} için resmî tatil takvimi yok; tarih {from} ile {to} arasında olmalı.",
     calendarExists: "Bu şubenin çalışma takvimi zaten var.",
     notCancellable: "Bu kayıt iptal edilemez; durumu: {status}.",
+    notCancelled: "Bu kayıt iptal edilmiş değil; geri açılacak bir şey yok.",
     sessionCancelled: "İptal edilmiş seansta bu işlem yapılamaz.",
     attendanceClosed: "Bu seansın yoklaması zaten kapatıldı.",
     attendanceNotClosed: "Bu seansın yoklaması kapatılmamış.",

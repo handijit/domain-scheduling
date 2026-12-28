@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `appointments.reopen(id, version, options?)` and `sessions.reopen(id, version, options?)` take a cancellation back, on
+  a past day too: the record holds its hours and resources again and the cancellation's reason is cleared. Hours given
+  away meanwhile are refused as `save` refuses them (`CONFLICT`, let through with `override`); a record not cancelled is
+  refused (`notCancelled`). Events `scheduling.appointment.reopened` and `scheduling.session.reopened`.
+
 ## [1.8.0] - 2026-12-28
 
 ### Added

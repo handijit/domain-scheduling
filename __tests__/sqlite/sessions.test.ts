@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { Conflict } from "../../lib/index";
+import type { Conflict, Session } from "../../lib/index";
 import { refusal, setup } from "../support/scheduling";
 
 // Kurs Otomasyon V01, scenario 7 and the series: a lesson holds its group's teacher and room;
@@ -420,6 +420,77 @@ describe("sessions", () => {
       })
     );
     expect(outside.code).toBe("INVALID");
+  });
+
+  test("a cancelled session is taken back with its participants", () => {
+    let locked = false;
+    const { service, resource, events } = setup({
+      writeGuard: (event) =>
+        locked && event.op === "reopen" ? "Bu dönem kapandı." : undefined,
+    });
+    const teacher = resource("Öğretmen", "person");
+    const series = service.sessions.saveSeries({
+      kind: "group_lesson",
+      durationMin: 60,
+      resources: [{ resourceId: teacher }],
+      rule: {
+        schema: 1,
+        frequency: "weekly",
+        start: "2026-11-09",
+        time: "10:00",
+        end: { count: 2 },
+      },
+    }).series;
+    const [first, second] = service.sessions.list({ seriesId: series.id });
+    const past = first as Session;
+    const next = second as Session;
+    expect(
+      refusal(() => service.sessions.reopen(past.id, past.version)).code
+    ).toBe("WRONG_STATUS");
+
+    service.attendance.mark(past.id, "student-1", "present", "manual");
+    service.attendance.close(past.id);
+    const held = service.sessions.cancel(past.id, "Yanlışlıkla");
+    locked = true;
+    expect(
+      refusal(() => service.sessions.reopen(past.id, held.version)).code
+    ).toBe("PERIOD_LOCKED");
+    locked = false;
+    // Its roll call was closed before the cancellation: it is done again.
+    expect(service.sessions.reopen(past.id, held.version)).toMatchObject({
+      status: "done",
+      cancelReason: null,
+      cancelledAt: null,
+    });
+    expect(events.at(-1)).toEqual({
+      type: "scheduling.session.reopened",
+      sessionId: past.id,
+      contactIds: ["student-1"],
+    });
+
+    const cancelled = service.sessions.cancel(next.id, "Öğretmen hasta");
+    const taken = service.sessions.save({
+      kind: "private",
+      startsAt: next.startsAt,
+      durationMin: 30,
+      resources: [{ resourceId: teacher }],
+    });
+    expect(
+      refusal(() => service.sessions.reopen(next.id, cancelled.version)).code
+    ).toBe("CONFLICT");
+    service.sessions.remove(taken.id, taken.version);
+    expect(service.sessions.reopen(next.id, cancelled.version).status).toBe(
+      "planned"
+    );
+
+    const single = service.sessions.save({
+      kind: "private",
+      startsAt: "2026-11-20T10:00",
+      durationMin: 30,
+      resources: [{ resourceId: teacher }],
+    });
+    const off = service.sessions.cancel(single.id, "Yanlışlıkla");
+    expect(service.sessions.reopen(single.id, off.version).seriesId).toBeNull();
   });
 
   test("cancel, remove, the lists and the write guard of a closed term", () => {
