@@ -14,6 +14,10 @@ All notable changes to this package are documented here. The format follows
 - The option `ask: { pastDay: true }`: an appointment or a plan entry put on a day before today is asked about
   (`pastDay`, answered with `accept: ["past_day"]`). Off by default.
 
+- `attendance.reopen(sessionId)` opens a closed roll call again: the session is planned and its marks stay
+  (`scheduling.attendance.reopened`). One not closed is refused (`attendanceNotClosed`).
+- `attendance.enroll(…, { overCapacity: true })` gives a seat in a full session, also to one on its waiting list.
+
 ### Changed
 
 - `appointments.cancel` needs no reason; the event then carries an empty one.

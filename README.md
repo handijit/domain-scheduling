@@ -240,7 +240,7 @@ where `ctx` is `@handijitcom/data`'s context or an engine context `{ data, event
 | `sessions`     | `save(input, { override })`, `get`, `list`, `cancel(id, reason)`, `remove`, `check`, `previewSeries(series, range)`, `saveSeries(series, { override })`, `getSeries`, `listSeries`, `registerKinds(kinds)`, `kinds()`                                                                                                                                         |
 | `plan`         | `save(input, { override })`, `saveGroup({ group, entries }, { override })`, `get`, `list`, `remove`, `check`, `board({ from, to, resourceIds, branch, kind })`                                                                                                                                                                                                |
 | `slots`        | `suggest({ steps, from, to, gridMin, limit, branch, preferred, resourcePrepMin, customerBusy, group, owner, record })`                                                                                                                                                                                                                                        |
-| `attendance`   | `mark(sessionId, contactId, status, source, { note, makeup })`, `unmark(sessionId, contactId, { version, previous })`, `close(sessionId)`, `list`, `history({ contactId, from, to })`, `enroll`, `cancel`, `acceptOffer`, `expireOffers()`                                                                                                                    |
+| `attendance`   | `mark(sessionId, contactId, status, source, { note, makeup })`, `unmark(sessionId, contactId, { version, previous })`, `close(sessionId)`, `reopen(sessionId)`, `list`, `history({ contactId, from, to })`, `enroll(sessionId, contactId, { overCapacity, … })`, `cancel`, `acceptOffer`, `expireOffers()`                                                    |
 | `statusRules`  | `save({ status, …flags, version })`, `list()`                                                                                                                                                                                                                                                                                                                 |
 | —              | `freeSlots({ filter, from, to })`, `occupancy({ resource, from, to })`, `rebuild()`                                                                                                                                                                                                                                                                           |
 
@@ -303,6 +303,7 @@ bridge, as a screen calls it.
 | `scheduling.attendance.marked`     | A participant's status changed (a mark, a cancellation) | session, contact, status and the one before, source, both status rules |
 | `scheduling.attendance.unmarked`   | A mark was taken back from one with no row before it    | session, contact, the status taken back and its rule                   |
 | `scheduling.attendance.closed`     | A roll call was closed                                  | every participant with its status rule                                 |
+| `scheduling.attendance.reopened`   | A closed roll call was opened again                     | session                                                                |
 | `scheduling.attendance.offered`    | A freed seat was offered to the first one waiting       | session, contact, when the offer runs out                              |
 | `scheduling.session.cancelled`     | A session was cancelled                                 | the reason and its participants                                        |
 | `scheduling.appointment.saved`     | An appointment was written                              | its id                                                                 |
@@ -340,15 +341,15 @@ Prefix `scheduling_` (data contract §2).
 `SchedulingError` (`@handijitcom/data`'s `ServiceError`), its `message` a Turkish sentence, its
 `code` one of the data contract's (§10), its `details.reason` the refusal:
 
-| Code            | Reasons (`details.reason`)                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `INVALID`       | `invalid` (with `fields`), `unknownKind`, `resolverRequired`, `outsideHolidayCalendar`, `calendarExists`                  |
-| `NOT_FOUND`     | `notFound`, `subjectNotFound`, `noResource`                                                                               |
-| `CONFLICT`      | `conflict` (with `details.conflicts`)                                                                                     |
-| `WRONG_STATUS`  | `notCancellable`, `sessionCancelled`, `attendanceClosed`, `alreadyEnrolled`, `noOffer`, `offerExpired` (`details.status`) |
-| `BLOCKED`       | `hasAttendance`                                                                                                           |
-| `LIMIT_REACHED` | `tooManyOccurrences`                                                                                                      |
-| `PERIOD_LOCKED` | `periodLocked` (the write guard's sentence)                                                                               |
+| Code            | Reasons (`details.reason`)                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `INVALID`       | `invalid` (with `fields`), `unknownKind`, `resolverRequired`, `outsideHolidayCalendar`, `calendarExists`                                         |
+| `NOT_FOUND`     | `notFound`, `subjectNotFound`, `noResource`                                                                                                      |
+| `CONFLICT`      | `conflict` (with `details.conflicts`)                                                                                                            |
+| `WRONG_STATUS`  | `notCancellable`, `sessionCancelled`, `attendanceClosed`, `attendanceNotClosed`, `alreadyEnrolled`, `noOffer`, `offerExpired` (`details.status`) |
+| `BLOCKED`       | `hasAttendance`                                                                                                                                  |
+| `LIMIT_REACHED` | `tooManyOccurrences`                                                                                                                             |
+| `PERIOD_LOCKED` | `periodLocked` (the write guard's sentence)                                                                                                      |
 
 A stale or removed record is data's `DataError` (`VERSION_CONFLICT`, `DELETED`, `NOT_FOUND`).
 

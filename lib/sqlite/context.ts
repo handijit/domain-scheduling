@@ -99,6 +99,7 @@ type SchedulingEvent =
         rule: StatusRule;
       }[];
     }
+  | { type: "scheduling.attendance.reopened"; sessionId: string }
   | {
       type: "scheduling.attendance.offered";
       sessionId: string;
@@ -124,7 +125,7 @@ type SchedulingEvent =
 /** What a write guard is asked about: a record about to be written, before and after. */
 type GuardEvent = {
   record: "appointment" | "session" | "series" | "plan" | "attendance";
-  op: "insert" | "update" | "delete" | "cancel" | "close";
+  op: "insert" | "update" | "delete" | "cancel" | "close" | "reopen";
   /** The record as it will be (camelCase); for a series, the series. */
   value: Readonly<Record<string, unknown>>;
   /** The record as it was; null for an insert. */

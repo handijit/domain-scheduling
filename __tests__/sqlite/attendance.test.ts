@@ -242,6 +242,89 @@ describe("attendance", () => {
     ).toBe("done");
   });
 
+  test("reopen: a closed roll call takes marks again, its marks as they were, and closes once more", () => {
+    const { service, session, events } = classroom({
+      writeGuard: ({ op, session: target }) =>
+        op === "reopen" && target?.title === "Kapalı" ? "Dönem kapalı." : null,
+    });
+    const lesson = session("2026-11-13T10:00");
+    const notClosed = refusal(() => service.attendance.reopen(lesson.id));
+    expect([notClosed.code, notClosed.message, notClosed.details]).toEqual([
+      "WRONG_STATUS",
+      "Bu seansın yoklaması kapatılmamış.",
+      { reason: "attendanceNotClosed", status: "planned" },
+    ]);
+    service.attendance.mark(lesson.id, "ali", "present", "manual");
+    service.attendance.enroll(lesson.id, "veli");
+    service.attendance.close(lesson.id);
+    const before = service.attendance.list(lesson.id);
+    const reopened = service.attendance.reopen(lesson.id);
+    expect(reopened).toMatchObject({
+      status: "planned",
+      attendanceClosedAt: null,
+    });
+    expect(events.at(-1)).toEqual({
+      type: "scheduling.attendance.reopened",
+      sessionId: lesson.id,
+    });
+    expect(service.attendance.list(lesson.id)).toEqual(before);
+    expect(
+      service.plan.board({ from: "2026-11-13", to: "2026-11-13" }).items[0]
+        ?.status
+    ).toBe("planned");
+    expect(service.attendance.close(lesson.id).session.status).toBe("done");
+
+    const locked = session("2026-11-14T10:00", { title: "Kapalı" });
+    service.attendance.close(locked.id);
+    expect(refusal(() => service.attendance.reopen(locked.id)).code).toBe(
+      "PERIOD_LOCKED"
+    );
+    const cancelled = session("2026-11-15T10:00");
+    service.sessions.cancel(cancelled.id, "Tatil");
+    expect(
+      refusal(() => service.attendance.reopen(cancelled.id)).details?.reason
+    ).toBe("sessionCancelled");
+  });
+
+  test("overCapacity: a seat in a full lesson, also for one waiting; without it nothing changes", () => {
+    const { service, session } = classroom();
+    const { attendance } = service;
+    const lesson = session("2026-11-13T10:00", { capacity: 1 });
+    const over = { overCapacity: true };
+    attendance.enroll(lesson.id, "a");
+    attendance.enroll(lesson.id, "b", {
+      source: "card",
+      makeup: true,
+      note: "Telafi",
+    });
+    expect(attendance.enroll(lesson.id, "c").status).toBe("waiting");
+    expect(attendance.enroll(lesson.id, "d", over)).toMatchObject({
+      status: "enrolled",
+      waitlistNo: null,
+    });
+    expect(
+      refusal(() => attendance.enroll(lesson.id, "b")).details?.reason
+    ).toBe("alreadyEnrolled");
+    // From the waiting list, as they were written there.
+    expect(attendance.enroll(lesson.id, "b", over)).toMatchObject({
+      status: "enrolled",
+      waitlistNo: null,
+      source: "card",
+      makeup: true,
+      note: "Telafi",
+    });
+    // One who has a seat has it already.
+    expect(
+      refusal(() => attendance.enroll(lesson.id, "a", over)).details?.reason
+    ).toBe("alreadyEnrolled");
+    expect(attendance.list(lesson.id).map((row) => row.status)).toEqual([
+      "enrolled",
+      "enrolled",
+      "enrolled",
+      "waiting",
+    ]);
+  });
+
   test("scenario 6: a 12-hour window, a full lesson, a cancellation 5 hours before is late and the first waiting gets an offer", () => {
     const { service, session, events, setNow } = classroom();
     const lesson = session("2026-11-13T15:00", {

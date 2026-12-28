@@ -221,6 +221,26 @@ const createAttendance = (
     return offered;
   };
 
+  /** Moves a session's roll call to closed or back to open; its board and its series with it. */
+  const setClosed = (target: Session, at: string | null): Session => {
+    ctx.guard({
+      record: "session",
+      op: at === null ? "reopen" : "close",
+      value: target,
+      previous: target,
+      session: target,
+    });
+    const moved = toSession(
+      ctx.stores.session.update(target.id, target.version, {
+        status: at === null ? "planned" : "done",
+        attendance_closed_at: at,
+      })
+    );
+    ctx.writeHoldings("scheduling.session", moved.id, sessionHoldings(moved));
+    if (moved.seriesId !== null) ctx.touch("series", moved.seriesId);
+    return moved;
+  };
+
   const attendance: SchedulingApi["attendance"] = {
     mark: (
       sessionId: string,
@@ -340,25 +360,7 @@ const createAttendance = (
         const target = open(sessionId);
         if (target.attendanceClosedAt !== null)
           ctx.fail("attendanceClosed", {}, {}, { status: target.status });
-        ctx.guard({
-          record: "session",
-          op: "close",
-          value: target,
-          previous: target,
-          session: target,
-        });
-        const closed = toSession(
-          ctx.stores.session.update(target.id, target.version, {
-            status: "done",
-            attendance_closed_at: ctx.data.now(),
-          })
-        );
-        ctx.writeHoldings(
-          "scheduling.session",
-          closed.id,
-          sessionHoldings(closed)
-        );
-        if (closed.seriesId !== null) ctx.touch("series", closed.seriesId);
+        const closed = setClosed(target, ctx.data.now());
         const rows = rowsOf(closed.id).map((row) => ({
           ...row,
           rule: ruleOf(row.status),
@@ -374,6 +376,19 @@ const createAttendance = (
           })),
         });
         return { session: closed, attendance: rows };
+      }),
+
+    reopen: (sessionId: string): Session =>
+      ctx.tx(() => {
+        const target = open(sessionId);
+        if (target.attendanceClosedAt === null)
+          ctx.fail("attendanceNotClosed", {}, {}, { status: target.status });
+        const reopened = setClosed(target, null);
+        ctx.emit({
+          type: SCHEDULING_EVENTS.attendanceReopened,
+          sessionId: reopened.id,
+        });
+        return reopened;
       }),
 
     list: (sessionId: string): Attendance[] => rowsOf(session(sessionId).id),
@@ -426,10 +441,19 @@ const createAttendance = (
         withParts((changed) => {
           const target = open(sessionId);
           const previous = rowOf(target.id, contactId);
-          if (previous !== undefined && !GONE.includes(previous.status))
+          const over = options.overCapacity === true;
+          // One on the waiting list is let in past the capacity, as they were written there.
+          const waiting =
+            over && previous?.status === "waiting" ? previous : undefined;
+          if (
+            previous !== undefined &&
+            waiting === undefined &&
+            !GONE.includes(previous.status)
+          )
             ctx.fail("alreadyEnrolled", {}, {}, { status: previous.status });
           const rows = rowsOf(target.id);
           const full =
+            !over &&
             target.capacity !== null &&
             seatsTaken(target, rows) >= target.capacity;
           const lastPlace = Math.max(
@@ -447,9 +471,9 @@ const createAttendance = (
               offered_at: null,
               offer_expires_at: null,
               marked_at: null,
-              source: options.source ?? "manual",
-              makeup: options.makeup ?? false,
-              note: options.note ?? null,
+              source: options.source ?? waiting?.source ?? "manual",
+              makeup: options.makeup ?? waiting?.makeup ?? false,
+              note: options.note ?? waiting?.note ?? null,
             },
             previous === undefined ? "insert" : "update"
           );

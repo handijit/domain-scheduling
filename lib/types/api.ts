@@ -248,12 +248,20 @@ type SchedulingApi = {
     ) => Attendance | null;
     /** Closes the roll call: the session is held; the event carries every mark and its rule. */
     close: (sessionId: SessionId | string) => CloseResult;
+    /**
+     * Opens a closed roll call again: the session is planned, its marks stay as they are. Refused
+     * for one not closed (`attendanceNotClosed`) and for a cancelled session.
+     */
+    reopen: (sessionId: SessionId | string) => Session;
     list: (sessionId: SessionId | string) => Attendance[];
     history: (query: { contactId: string; from?: string; to?: string }) => {
       attendance: Attendance;
       session: Session;
     }[];
-    /** Takes a seat, or a place on the waiting list when the session is full. */
+    /**
+     * Takes a seat, or a place on the waiting list when the session is full. With `overCapacity`
+     * the seat is given though it is full, also to one on the waiting list.
+     */
     enroll: (
       sessionId: SessionId | string,
       contactId: string,
@@ -261,6 +269,7 @@ type SchedulingApi = {
         makeup?: boolean;
         source?: AttendanceSource;
         note?: string | null;
+        overCapacity?: boolean;
       }
     ) => Attendance;
     /** A participant's cancellation: on time or late by the window; the seat goes to an offer. */
@@ -347,6 +356,7 @@ type SchedulingMethod =
   | "attendance.mark"
   | "attendance.unmark"
   | "attendance.close"
+  | "attendance.reopen"
   | "attendance.list"
   | "attendance.history"
   | "attendance.enroll"

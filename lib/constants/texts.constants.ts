@@ -18,6 +18,7 @@ const SCHEDULING_TEXTS = {
     notCancellable: "Bu kayıt iptal edilemez; durumu: {status}.",
     sessionCancelled: "İptal edilmiş seansta bu işlem yapılamaz.",
     attendanceClosed: "Bu seansın yoklaması zaten kapatıldı.",
+    attendanceNotClosed: "Bu seansın yoklaması kapatılmamış.",
     hasAttendance: "Katılımcısı olan seans silinemez; iptal edin.",
     pastDay: "{date} geçmiş bir gün. Yine de bu güne yazılsın mı?",
     alreadyEnrolled: "Bu kişi bu seansta zaten var.",

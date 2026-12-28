@@ -66,6 +66,7 @@ const SCHEDULING_API_METHODS: readonly SchedulingMethod[] = [
   "attendance.mark",
   "attendance.unmark",
   "attendance.close",
+  "attendance.reopen",
   "attendance.enroll",
   "attendance.cancel",
   "attendance.acceptOffer",
