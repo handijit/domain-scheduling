@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-28
+
 ### Added
 
 - `appointments.reopen(id, version, options?)` and `sessions.reopen(id, version, options?)` take a cancellation back, on
