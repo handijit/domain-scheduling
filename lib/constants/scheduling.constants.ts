@@ -119,6 +119,7 @@ const SCHEDULING_EVENTS = Object.freeze({
   sessionCancelled: "scheduling.session.cancelled",
   appointmentSaved: "scheduling.appointment.saved",
   appointmentCancelled: "scheduling.appointment.cancelled",
+  appointmentRemoved: "scheduling.appointment.removed",
 } as const);
 
 /** The journal event of a conflict a user overrode with a reason (data contract §7). */
@@ -191,6 +192,7 @@ const REFUSAL_CODES: Readonly<
   sessionCancelled: "WRONG_STATUS",
   attendanceClosed: "WRONG_STATUS",
   hasAttendance: "BLOCKED",
+  pastDay: "BLOCKED",
   alreadyEnrolled: "WRONG_STATUS",
   noOffer: "WRONG_STATUS",
   offerExpired: "WRONG_STATUS",

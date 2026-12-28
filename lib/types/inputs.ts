@@ -150,6 +150,11 @@ type WriteOptions = {
   override?: {
     reason: string;
   };
+  /**
+   * The questions the user answered yes: the `details.accept` of a refusal sent back with the same
+   * input (`"past_day"`, asked with the service's `ask.pastDay`).
+   */
+  accept?: readonly string[];
 };
 /** Writing an appointment. */
 type AppointmentInput = {
@@ -157,8 +162,13 @@ type AppointmentInput = {
   version?: number;
   startsAt: string;
   endsAt: string;
-  /** What it holds: at least one, unless `heldByPlan`. */
+  /** What it holds: at least one, unless `heldByPlan` or `unassigned`. */
   resources: readonly ResourceUseInput[];
+  /**
+   * Nobody was chosen for it yet, so it may name no resource; one is given by a later save. Not
+   * kept: every save or check without a resource says so. Default false.
+   */
+  unassigned?: boolean;
   /**
    * Its steps in the plan hold the resources (`plan.saveGroup`), so it may name none itself. Not
    * kept: every save or check of such an appointment says so. Default false.

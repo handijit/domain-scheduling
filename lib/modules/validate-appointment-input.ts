@@ -12,7 +12,7 @@ import type { AppointmentInput } from "../types/inputs";
 
 /**
  * An appointment's fields to correct: its stretch, its resources (none only when the plan of its
- * steps holds them, `heldByPlan`) and the records it names.
+ * steps holds them, `heldByPlan`, or nobody was chosen yet, `unassigned`) and the records it names.
  */
 const validateAppointmentInput = (
   input: AppointmentInput,
@@ -21,8 +21,9 @@ const validateAppointmentInput = (
   const c = collector(texts);
   checkStretch(c, input.startsAt, input.endsAt, texts);
   c.bool("heldByPlan", input.heldByPlan);
+  c.bool("unassigned", input.unassigned);
   checkUses(c, input.resources, texts, {
-    mayBeEmpty: input.heldByPlan === true,
+    mayBeEmpty: input.heldByPlan === true || input.unassigned === true,
   });
   c.text("title", input.title);
   c.text("accountId", input.accountId, { max: 100 });

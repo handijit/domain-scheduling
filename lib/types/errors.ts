@@ -11,7 +11,8 @@ import type { SchedulingTexts } from "../constants/texts.constants";
  *   sector constraint (`details.conflicts`); an override with a reason lets it through.
  * - `WRONG_STATUS`: the record does not take this operation in its state (a cancelled session, a
  *   closed roll call, an offer that ran out; `details.status` where there is one).
- * - `BLOCKED`: something stands on the record (a session with participants).
+ * - `BLOCKED`: something stands on the record (a session with participants), or a question the
+ *   user answers (a past day; `details.accept` names the yes).
  * - `LIMIT_REACHED`: a series would write more sessions than one call takes.
  * - `PERIOD_LOCKED`: the program's write guard refused it (a closed period), with its sentence.
  *

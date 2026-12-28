@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `appointments.remove(id, version)` deletes an appointment entered by mistake, whatever its status, and frees its hours
+  (`scheduling.appointment.removed`).
+- An appointment without a resource, `unassigned: true`: who does it is chosen later.
+- The option `ask: { pastDay: true }`: an appointment or a plan entry put on a day before today is asked about
+  (`pastDay`, answered with `accept: ["past_day"]`). Off by default.
+
+### Changed
+
+- `appointments.cancel` needs no reason; the event then carries an empty one.
+
 ## [1.7.0] - 2026-12-26
 
 ### Added

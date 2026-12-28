@@ -19,6 +19,7 @@ const SCHEDULING_TEXTS = {
     sessionCancelled: "İptal edilmiş seansta bu işlem yapılamaz.",
     attendanceClosed: "Bu seansın yoklaması zaten kapatıldı.",
     hasAttendance: "Katılımcısı olan seans silinemez; iptal edin.",
+    pastDay: "{date} geçmiş bir gün. Yine de bu güne yazılsın mı?",
     alreadyEnrolled: "Bu kişi bu seansta zaten var.",
     noOffer: "Bu kişiye açık bir teklif yok.",
     offerExpired: "Teklifin süresi doldu.",

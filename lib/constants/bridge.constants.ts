@@ -55,6 +55,7 @@ const SCHEDULING_API_METHODS: readonly SchedulingMethod[] = [
   "appointments.setStatus",
   "appointments.link",
   "appointments.cancel",
+  "appointments.remove",
   "sessions.save",
   "sessions.cancel",
   "sessions.remove",

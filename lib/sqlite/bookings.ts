@@ -131,6 +131,7 @@ const createAppointments = (ctx: Context): SchedulingApi["appointments"] => {
         const previous = input.id === undefined ? null : get(input.id);
         const id = previous?.id ?? ctx.newId();
         const status = previous?.status ?? "booked";
+        ctx.askPastDay([{ startsAt: input.startsAt, previous }], options);
         const held = ctx.holdResources(input.resources);
         const conflicts = HOLDING.includes(status)
           ? conflictsOf(input, id, held)
@@ -258,9 +259,8 @@ const createAppointments = (ctx: Context): SchedulingApi["appointments"] => {
       });
     },
 
-    cancel: (id: string, reason: string): Appointment => {
-      if (typeof reason !== "string" || reason.trim() === "")
-        ctx.invalid({ reason: ctx.texts.fields.reasonRequired });
+    cancel: (id: string, why?: string): Appointment => {
+      const reason = typeof why === "string" ? why.trim() : "";
       return ctx.tx(() => {
         const previous = get(id);
         if (previous.status !== "booked" && previous.status !== "arrived")
@@ -273,7 +273,7 @@ const createAppointments = (ctx: Context): SchedulingApi["appointments"] => {
         const next = toAppointment(
           ctx.stores.appointment.update(id, previous.version, {
             status: "cancelled",
-            cancel_reason: reason.trim(),
+            cancel_reason: reason === "" ? null : reason,
             cancelled_at: ctx.data.now(),
           })
         );
@@ -288,11 +288,32 @@ const createAppointments = (ctx: Context): SchedulingApi["appointments"] => {
         ctx.emit({
           type: SCHEDULING_EVENTS.appointmentCancelled,
           appointmentId: id,
-          reason: reason.trim(),
+          reason,
         });
         return next;
       });
     },
+
+    remove: (id: string, version: number): Appointment =>
+      ctx.tx(() => {
+        const previous = get(id);
+        ctx.guard({
+          record: "appointment",
+          op: "delete",
+          value: previous,
+          previous,
+          session: null,
+        });
+        const removed = toAppointment(
+          ctx.stores.appointment.remove(id, ctx.versionOf(version))
+        );
+        ctx.writeHoldings(APPOINTMENT, id, null);
+        ctx.emit({
+          type: SCHEDULING_EVENTS.appointmentRemoved,
+          appointmentId: id,
+        });
+        return removed;
+      }),
 
     check: (input: AppointmentInput): Conflict[] => {
       ctx.invalid(validateAppointmentInput(input, ctx.texts.fields));
@@ -423,6 +444,7 @@ const createPlan = (
       return ctx.tx(() => {
         const previous = input.id === undefined ? null : get(input.id);
         const id = previous?.id ?? ctx.newId();
+        ctx.askPastDay([{ startsAt: input.startsAt, previous }], options);
         const held = ctx.holdResources(input.resources);
         // An entry of a group changed by itself stays in it.
         const group = groupOf(previous);
@@ -494,6 +516,13 @@ const createPlan = (
               : ctx.versionOf(input.version);
           return { input, id, previous, version, held, group, conflicts };
         });
+        ctx.askPastDay(
+          drafts.map(({ input, previous }) => ({
+            startsAt: input.startsAt,
+            previous,
+          })),
+          options
+        );
         const reason = ctx.settle(
           drafts.flatMap((draft) => draft.conflicts),
           options

@@ -116,8 +116,10 @@ type SchedulingEvent =
   | {
       type: "scheduling.appointment.cancelled";
       appointmentId: string;
+      /** Why, or "" when nobody said. */
       reason: string;
-    };
+    }
+  | { type: "scheduling.appointment.removed"; appointmentId: string };
 
 /** What a write guard is asked about: a record about to be written, before and after. */
 type GuardEvent = {
@@ -188,6 +190,11 @@ type SchedulingServiceOptions = {
   cancelWindowMin?: number | null;
   /** The waiting list's offer timeouts; default 60 minutes, 15 within 180 minutes. */
   offers?: Partial<OfferRule>;
+  /**
+   * The questions asked before a write (`WriteOptions.accept`): `pastDay`, when an appointment or a
+   * plan entry is put on a day before today. Default none.
+   */
+  ask?: { readonly pastDay?: boolean };
   /** The company's time zone; default the data file's (`data_company`), else Istanbul. */
   timeZone?: string;
   /** The program's words over `SCHEDULING_TEXTS`. */
@@ -389,6 +396,31 @@ const createContext = (
   /** The day of an instant on the company's clock. */
   const dayAt = (ms: number): string =>
     wallOfInstant(ms, timeZone()).slice(0, 10);
+
+  /**
+   * Asks before a record is put on a day gone by, when the program wants it asked; one that stays
+   * on its day is not asked about again.
+   */
+  const askPastDay = (
+    moves: readonly { startsAt: string; previous: Stretch | null }[],
+    options_: WriteOptions | undefined
+  ): void => {
+    if (
+      options.ask?.pastDay !== true ||
+      options_?.accept?.includes("past_day") === true
+    )
+      return;
+    const today = dayAt(nowMs());
+    const past = moves
+      .filter(
+        ({ startsAt, previous }) =>
+          startsAt.slice(0, 10) !== previous?.startsAt.slice(0, 10)
+      )
+      .map(({ startsAt }) => startsAt.slice(0, 10))
+      .find((day) => day < today);
+    if (past !== undefined)
+      fail("pastDay", { date: dayTr(past) }, {}, { accept: "past_day" });
+  };
 
   const guard = (event: GuardEvent): void => {
     const reason = options.writeGuard?.(event);
@@ -843,6 +875,7 @@ const createContext = (
     settle,
     journalOverride,
     stretchOf,
+    askPastDay,
     heldSince,
     versionOf,
   };

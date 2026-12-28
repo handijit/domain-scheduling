@@ -160,6 +160,11 @@ scope).
   owner's), and they never conflict with the ones they replace. A waiting step names only what
   stays taken (the chair) or nothing. A resource used by several steps is prepared once, after the
   last. The appointment itself then holds no resource (`resources: [], heldByPlan: true`).
+- **Nobody chosen yet.** An appointment may name no resource with `unassigned: true`; a later save
+  gives it one, and only then is it checked.
+- **A past day** is asked about with the option `ask: { pastDay: true }`: `BLOCKED`,
+  `details.reason` `"pastDay"`, `details.accept` `"past_day"`. The same input with
+  `{ accept: ["past_day"] }` is written. A record that stays on its day is not asked about.
 - **Conflict.** A unit resource holds one record at a time (back to back is fine); a countable
   resource, or one of the engine's kinds whose resolver's `capacity` is above 1, holds as many units
   at once as `capacity` says; a resource is open where
@@ -220,7 +225,7 @@ scope).
 ### Service (`@handijitcom/domain-scheduling/sqlite`)
 
 `createSchedulingService(ctx, { recurrence, holidays, resources, constraints, sessionKinds,
-writeGuard, onEvent, scope, statusFilter, seats, cancelWindowMin, offers, timeZone, texts })`,
+writeGuard, onEvent, scope, statusFilter, seats, cancelWindowMin, offers, ask, timeZone, texts })`,
 where `ctx` is `@handijitcom/data`'s context or an engine context `{ data, events }`
 (`@handijitcom/engine-kit`). `migrateSchedulingSchema(db)` (four steps, version 4),
 `schedulingSchemaVersion(db)`, `SCHEDULING_TABLES`, `SCHEDULING_SCHEMA_SQL`,
@@ -231,7 +236,7 @@ where `ctx` is `@handijitcom/data`'s context or an engine context `{ data, event
 | `resources`    | `register(kind, resolver)`, `registerConstraint(name, fn)`, `save`, `get`, `list({ kind, status, branch, subjectType, subjectId, skills, search })`, `remove`, `firstFree({ at, kind, skills, branch, durationMin, quantity, filter })`, `candidates({ startsAt, endsAt, kind, skills, branch, region, resourceIds, quantity, prepMin, owner, record, all })` |
 | `availability` | `save`, `list({ resourceId, from, to })`, `remove`, `openHours({ resourceId, from, to })`, `freeTimes({ resourceIds, from, to, minMinutes })`, `markAway({ resourceId, from, to, start, end, note })`                                                                                                                                                         |
 | `calendar`     | `save`, `get`, `list`, `remove`, `saveException({ …, halfDay, behavior })`, `removeException`, `exceptions(calendarId)`, `days({ from, to, calendarId, branch })`, `loadHolidays({ calendarId, year, behavior })`, `place({ date, calendarId, branch, fallback })`                                                                                            |
-| `appointments` | `save(input, { override })`, `get`, `list`, `setStatus`, `link(id, version, { type, id }, { arrive })`, `cancel(id, reason)`, `check`                                                                                                                                                                                                                         |
+| `appointments` | `save(input, { override, accept })`, `get`, `list`, `setStatus`, `link(id, version, { type, id }, { arrive })`, `cancel(id, reason?)`, `remove(id, version)`, `check`                                                                                                                                                                                         |
 | `sessions`     | `save(input, { override })`, `get`, `list`, `cancel(id, reason)`, `remove`, `check`, `previewSeries(series, range)`, `saveSeries(series, { override })`, `getSeries`, `listSeries`, `registerKinds(kinds)`, `kinds()`                                                                                                                                         |
 | `plan`         | `save(input, { override })`, `saveGroup({ group, entries }, { override })`, `get`, `list`, `remove`, `check`, `board({ from, to, resourceIds, branch, kind })`                                                                                                                                                                                                |
 | `slots`        | `suggest({ steps, from, to, gridMin, limit, branch, preferred, resourcePrepMin, customerBusy, group, owner, record })`                                                                                                                                                                                                                                        |
@@ -301,7 +306,8 @@ bridge, as a screen calls it.
 | `scheduling.attendance.offered`    | A freed seat was offered to the first one waiting       | session, contact, when the offer runs out                              |
 | `scheduling.session.cancelled`     | A session was cancelled                                 | the reason and its participants                                        |
 | `scheduling.appointment.saved`     | An appointment was written                              | its id                                                                 |
-| `scheduling.appointment.cancelled` | An appointment was cancelled                            | its id and the reason                                                  |
+| `scheduling.appointment.cancelled` | An appointment was cancelled                            | its id and the reason ("" for none)                                    |
+| `scheduling.appointment.removed`   | An appointment was deleted                              | its id                                                                 |
 
 Events are raised inside the write's transaction (`onEvent`, or the engine context's bus).
 `writeGuard(event)` is asked before each write of an appointment, a session, a series, a plan

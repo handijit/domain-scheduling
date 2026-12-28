@@ -178,7 +178,10 @@ type SchedulingApi = {
         arrive?: boolean;
       }
     ) => Appointment;
-    cancel: (id: AppointmentId | string, reason: string) => Appointment;
+    /** Cancels it, with why when the user says it; it stays in the lists. */
+    cancel: (id: AppointmentId | string, reason?: string) => Appointment;
+    /** Deletes one entered by mistake, whatever its status; its hours are free again. */
+    remove: (id: AppointmentId | string, version: number) => Appointment;
     /** The conflicts it would meet, without writing. */
     check: (input: AppointmentInput) => Conflict[];
   };
@@ -320,6 +323,7 @@ type SchedulingMethod =
   | "appointments.setStatus"
   | "appointments.link"
   | "appointments.cancel"
+  | "appointments.remove"
   | "appointments.check"
   | "sessions.save"
   | "sessions.get"

@@ -204,9 +204,6 @@ describe("appointments", () => {
       subjectType: "asset.object",
       subjectId: "v-9",
     });
-    expect(refusal(() => service.appointments.cancel(second.id, "")).code).toBe(
-      "INVALID"
-    );
     const cancelled = service.appointments.cancel(second.id, " Gelmeyecek ");
     expect(cancelled).toMatchObject({
       status: "cancelled",
@@ -270,6 +267,120 @@ describe("appointments", () => {
         service.appointments.get("0193a3c4-7e21-7a3b-9c4d-2f1e0b9a8c71")
       ).message
     ).toBe("Randevu bulunamadı.");
+  });
+
+  test("cancelled without a reason", () => {
+    const { service, lift, events } = garage();
+    const booked = service.appointments.save({
+      startsAt: "2026-11-18T09:00",
+      endsAt: "2026-11-18T10:00",
+      resources: [{ resourceId: lift }],
+    });
+    expect(service.appointments.cancel(booked.id)).toMatchObject({
+      status: "cancelled",
+      cancelReason: null,
+    });
+    expect(events.at(-1)).toMatchObject({ reason: "" });
+  });
+
+  test("one entered by mistake is deleted and its hours are free", () => {
+    const { service, lift, events } = garage();
+    const input = {
+      startsAt: "2026-11-18T09:00",
+      endsAt: "2026-11-18T10:00",
+      resources: [{ resourceId: lift }],
+    };
+    const booked = service.appointments.save(input);
+    expect(refusal(() => service.appointments.remove(booked.id, 0)).code).toBe(
+      "INVALID"
+    );
+    expect(() =>
+      service.appointments.remove(booked.id, booked.version + 1)
+    ).toThrow();
+    expect(service.appointments.check(input)).toHaveLength(1);
+    expect(service.appointments.remove(booked.id, booked.version).id).toBe(
+      booked.id
+    );
+    expect(events.at(-1)).toEqual({
+      type: "scheduling.appointment.removed",
+      appointmentId: booked.id,
+    });
+    expect(service.appointments.list()).toEqual([]);
+    expect(service.appointments.check(input)).toEqual([]);
+    expect(
+      refusal(() => service.appointments.remove(booked.id, booked.version)).code
+    ).toBe("NOT_FOUND");
+  });
+
+  test("nobody chosen yet: it is written without a resource and given one later", () => {
+    const { service, mechanic } = garage();
+    const input = {
+      startsAt: "2026-11-18T09:00",
+      endsAt: "2026-11-18T10:00",
+      resources: [],
+    };
+    expect(refusal(() => service.appointments.save(input)).code).toBe(
+      "INVALID"
+    );
+    const open = service.appointments.save({ ...input, unassigned: true });
+    expect(open.resources).toEqual([]);
+    const given = service.appointments.save({
+      ...input,
+      id: open.id,
+      version: open.version,
+      resources: [{ resourceId: mechanic }],
+    });
+    expect(given.resources).toEqual([{ resourceId: mechanic, quantity: 1 }]);
+  });
+
+  test("a past day is asked about once, only where the program wants it", () => {
+    const { service, resource } = setup({ ask: { pastDay: true } });
+    const lift = resource("Lift", "lift");
+    const at = (day: string) => ({
+      startsAt: `${day}T09:00`,
+      endsAt: `${day}T10:00`,
+      resources: [{ resourceId: lift }],
+    });
+    const asked = refusal(() => service.appointments.save(at("2026-11-11")));
+    expect(asked).toMatchObject({
+      code: "BLOCKED",
+      message: "11.11.2026 geçmiş bir gün. Yine de bu güne yazılsın mı?",
+      details: { reason: "pastDay", accept: "past_day" },
+    });
+    const past = service.appointments.save(at("2026-11-11"), {
+      accept: ["past_day"],
+    });
+    // It stays on its day: nothing is asked again. Today is no past day.
+    service.appointments.save({
+      ...at("2026-11-11"),
+      id: past.id,
+      version: past.version,
+      note: "Geldi",
+    });
+    service.appointments.save(at("2026-11-12"));
+    const entry = {
+      ...at("2026-11-10"),
+      ownerType: "workorder.work_order",
+      ownerId: "wo-1",
+    };
+    for (const write of [
+      () => service.plan.save(entry),
+      () =>
+        service.plan.saveGroup({
+          group: { type: "scheduling.appointment", id: past.id },
+          entries: [entry],
+        }),
+    ])
+      expect(refusal(write).details).toMatchObject({ accept: "past_day" });
+    expect(service.plan.save(entry, { accept: ["past_day"] }).startsAt).toBe(
+      entry.startsAt
+    );
+    // Without the option a past day is written, as it always was.
+    const free = garage();
+    free.service.appointments.save({
+      ...at("2026-11-11"),
+      resources: [{ resourceId: free.lift }],
+    });
   });
 
   test("a no-show frees the resources; taking it back checks them again", () => {
