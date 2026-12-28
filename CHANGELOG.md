@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-28
+
 ### Added
 
 - `appointments.remove(id, version)` deletes an appointment entered by mistake, whatever its status, and frees its hours
